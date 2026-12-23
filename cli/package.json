@@ -1,6 +1,6 @@
 {
   "name": "buildonv",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Deploy a Dockerised app or a static site to V (buildonv.com) without an account.",
   "homepage": "https://buildonv.com",
   "license": "MIT",

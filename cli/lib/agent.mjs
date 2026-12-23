@@ -8,7 +8,7 @@ export const VERSION = JSON.parse(
 ).version;
 
 /** How to run this CLI again: it is not installed, so a bare `buildonv` is not a command. */
-export const RUN = `npx --yes --allow-remote=root https://buildonv.com/cli/buildonv-${VERSION}.tgz`;
+export const RUN = "npx --yes buildonv";
 
 const MARKERS = [
   ["CLAUDECODE", "claude-code"],

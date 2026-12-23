@@ -34,7 +34,7 @@ codex mcp add v --url https://buildonv.com/mcp  # or only the MCP server
 In the app folder, with Node 20 or newer:
 
 ```bash
-npx --yes --allow-remote=root https://buildonv.com/cli/buildonv-0.2.0.tgz deploy .
+npx --yes buildonv deploy .
 ```
 
 It prints a claim link. The app is deleted after 60 minutes unless a person claims it.
