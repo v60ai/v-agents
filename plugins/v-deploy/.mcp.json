@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "v": {
+      "type": "http",
+      "url": "https://buildonv.com/mcp"
+    }
+  }
+}

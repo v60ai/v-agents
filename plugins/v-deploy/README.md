@@ -1,0 +1,25 @@
+# V for AI agents
+
+Put an app or website your AI built online. The plugin adds:
+
+- **V's MCP server** (`https://buildonv.com/mcp`): deploy, status, logs, secrets, rollback, custom domains.
+- **Two skills:** `v-deploy` (deploy and manage an app) and `v-migrate` (move an existing site to V).
+
+## Install in Claude Code
+
+```
+/plugin install v-deploy --marketplace v60ai/v-agents
+```
+
+## Try it
+
+Ask your agent: *"Put this website online with V."* You approve the sign-in in your browser before
+anything is deployed to your account.
+
+## What it sends
+
+The files of the app you ask to deploy, and the settings you ask to store, go to buildonv.com.
+Payments are always made by a person on a Stripe page. See the [privacy policy](https://buildonv.com/privacy/)
+and [terms](https://buildonv.com/terms/).
+
+Prices: <https://buildonv.com/pricing/>. Help: <info@buildonv.com>.

@@ -1,0 +1,21 @@
+{
+  "name": "v-deploy",
+  "version": "0.1.0",
+  "description": "Put an app or website your AI built online with V: deploy, read logs, set secrets, roll back, add a domain.",
+  "author": {
+    "name": "V60AI FZ-LLC",
+    "email": "info@buildonv.com",
+    "url": "https://buildonv.com"
+  },
+  "homepage": "https://buildonv.com",
+  "repository": "https://github.com/v60ai/v-agents",
+  "license": "MIT",
+  "privacyPolicyUrl": "https://buildonv.com/privacy/",
+  "keywords": [
+    "deploy",
+    "hosting",
+    "docker",
+    "static-site",
+    "mcp"
+  ]
+}

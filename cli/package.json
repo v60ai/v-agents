@@ -1,0 +1,31 @@
+{
+  "name": "buildonv",
+  "version": "0.2.0",
+  "description": "Deploy a Dockerised app or a static site to V (buildonv.com) without an account.",
+  "homepage": "https://buildonv.com",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "buildonv": "bin.mjs"
+  },
+  "files": [
+    "bin.mjs",
+    "lib",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "deploy",
+    "hosting",
+    "agents",
+    "docker",
+    "buildonv"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/v60ai/v-agents.git",
+    "directory": "cli"
+  }
+}
