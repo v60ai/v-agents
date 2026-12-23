@@ -13,6 +13,7 @@ curl -fsS "$site/cli/v.tgz" | tar -xz -C "$tmp"
 rm -rf cli
 mv "$tmp/package" cli
 cp LICENSE cli/LICENSE
+cp cli-README.md cli/README.md   # the npm page
 node -e '
 const fs = require("fs"), p = JSON.parse(fs.readFileSync("cli/package.json"));
 p.license = "MIT";
