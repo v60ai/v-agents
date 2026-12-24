@@ -13,6 +13,9 @@ without a separate yes. Say **done** only with fresh evidence.
 
 ## Rules that always apply
 
+- **Use only V's tools and API. Never drive a browser.** Do not click through the V website to deploy, check,
+  change or read anything, even when browser tools are available. If no tool can do a step, say so and give the
+  user the link to do it themselves.
 - **A person signs in and claims.** The user signs in through the plugin's sign-in window. Give a claim link to
   the user and wait. Never open it yourself and never claim an app.
 - **Never handle a password, key, token or one-time code.** Do not ask for one, and if the user pastes one, do

@@ -36,6 +36,9 @@ No tool of these skills creates a database, imports data or removes a domain: sa
 
 ## Rules that always apply
 
+- **Use only V's tools and API. Never drive a browser.** Do not click through the V website to deploy, check,
+  change or read anything, even when browser tools are available. If no tool can do a step, say so and give the
+  user the link to do it themselves.
 - **A person signs in and pays.** Give the user the sign-in link and wait. Never pay.
 - **Never handle a password, key, token or one-time code.** Do not ask for one, and if the user pastes one, do
   not store it, repeat it or pass it to any tool. Secrets are added by the user on the project's page on the
