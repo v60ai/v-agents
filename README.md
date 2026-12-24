@@ -63,3 +63,23 @@ files change. `scripts/zip-openai.sh v-deploy.zip` makes the upload ZIP.
 
 Docs for agents: [llms.txt](https://buildonv.com/llms.txt), [OpenAPI](https://buildonv.com/openapi.json).
 Prices: [pricing](https://buildonv.com/pricing/). Contact: info@buildonv.com. Licence: MIT.
+
+## Directory submissions
+
+After a successful hourly plugin build, the [publish workflow](https://github.com/v60ai/v-agents/actions/workflows/publish.yml)
+packages the exact commit from sync. Each plugin gets a separate ZIP when its folder changes
+or its previous artifact expires after 30 days. Run the workflow manually on main to rebuild
+both downloads. If the ChatGPT build alone fails, Claude still gets packaged. The job summary links to the source and portal and gives the ZIP checksum.
+The artifact name includes the plugin version and Git tree ID. A failed upload retries on
+the next scheduled run. These read-only jobs do not control npm publication.
+
+- [ChatGPT](https://platform.openai.com/plugins) takes the downloaded ChatGPT ZIP directly.
+  Check business and domain verification, reviewer access, demo video and review cases first.
+  [OpenAI](https://developers.openai.com/plugins/deploy/submission) checks eligible changes
+  to an already published remote server automatically. Skills and listing updates need a new ZIP.
+- [Claude](https://claude.ai/directory/manage) uses the connected repository at
+  `plugins/v-deploy`. Compare the portal revision with the workflow summary before submitting.
+  The Claude ZIP is a snapshot for review.
+
+A package build does not submit to either portal or attest that the tools were exercised.
+Keep account credentials and reviewer logins out of Git and Actions.
