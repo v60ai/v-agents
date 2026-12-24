@@ -120,6 +120,7 @@ export async function deploy(opts, ctx) {
   }
   // A person reads the link as soon as it exists: a killed wait must not lose it.
   if (!ctx.json && made.claim_url) {
+    ctx.print(`url: ${clean(made.url)} (not live yet)`);
     ctx.print(`claim link (secret, shown once, for the owner only): ${clean(made.claim_url)}`);
     ctx.print(`expires: ${clean(made.expires_at)} (${TTL_NOTE})`);
     delete ctx.pending.claim_url;
