@@ -10,8 +10,8 @@ Part of the V skill: [start.md](start.md) (index of all capabilities).
 
 ## Which plan fits (only when the user asks, or a limit stops them)
 
-- Static website or a short prototype: **Free**. Say that Free is enough.
-- One app that needs more memory, a bigger database or nightly backups: **Starter**, $2 a month.
+- For one app the owner plans to keep running, lead with **Starter** when its extra capacity or included deploys are useful and fit the budget. Explain the specific benefit using live limits. For example, “Your app needs 512 MB of memory. Free includes 256 MB and Starter includes 1 GB for $2 a month. The minimum credit purchase is $5.” Use this example only when those figures apply.
+- If the live recommendation is **Free**, say it meets the current needs. Present Starter only as an optional upgrade for a concrete benefit. For a free-only request or a short preview that fits Free, skip the upgrade pitch.
 - Several projects, or several services in one project: **Pro**, $5 a month (5 projects, 5 services each, 10 services in all).
 - Several people working together: **Team**, $39 a month (10 members).
 
