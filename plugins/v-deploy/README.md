@@ -2,7 +2,8 @@
 
 Put an app or website your AI built online. The plugin adds:
 
-- **V's MCP server** (`https://buildonv.com/mcp`): deploy, status, logs, secrets, rollback, custom domains.
+- **V's MCP server** (`https://buildonv.com/mcp/claude`): deploy, status, logs, secrets, rollback, custom domains.
+- **A V account is required:** you sign in before anything is put online.
 - **Two skills:** `v-deploy` (deploy and manage an app) and `v-migrate` (move an existing site to V).
   Their guides are files inside the plugin; the plugin does not load instructions from a website.
   Databases, data imports and uploads over 8 MB are not covered by the plugin.

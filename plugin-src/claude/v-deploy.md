@@ -10,7 +10,7 @@ everything with this plugin's V tools. Before you upload, read [what V can run](
 
 ## With the user's V account
 
-The user signs in through the browser: in Claude Code, with `/mcp`, choosing the V server.
+Putting anything online needs the user's V account. The user signs in through the browser: in Claude Code, with `/mcp`, choosing the V server.
 
 1. **Project:** `list_projects`; use `create_project` for a new app. Never deploy over a project that holds
    something else.
@@ -27,12 +27,6 @@ The user signs in through the browser: in Claude Code, with `/mcp`, choosing the
    `verify_domain` and `list_domains`. The user is asked to approve the `manage_domains` permission first. See
    [connect your own domain](references/custom-domains.md).
 
-## Without an account
-
-`guest_deploy` puts a small app online (at most 2 MB), then `guest_status` with its `deployment_id`. Give the
-user the address, the claim link and when the app expires: it is deleted then unless a person claims it. Each
-call makes a new app. Its `files` are text only too: put binary files in `archive_base64`.
-
 ## Other tools
 
 `get_started` and `search_docs` for facts about V, `platform_status` when V itself may be down, `whoami` and
@@ -42,8 +36,7 @@ No tool of these skills creates a database, imports data or removes a domain: sa
 
 ## Rules that always apply
 
-- **A person signs in, pays and claims.** Give the user the sign-in or claim link and wait. Never open a claim
-  link yourself, never claim an app and never pay.
+- **A person signs in and pays.** Give the user the sign-in link and wait. Never pay.
 - **Never handle a password, key, token or one-time code.** Do not ask for one, and if the user pastes one, do
   not store it, repeat it or pass it to any tool. Secrets are added by the user on the project's page on the
   V website. If a secret was pasted into the chat, tell them to replace it.

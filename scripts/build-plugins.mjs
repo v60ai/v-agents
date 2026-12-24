@@ -52,7 +52,9 @@ const NOT_TOOLS = new Set([
 // The package collects no credentials, so no text may have the model handle a token.
 const CREDENTIALS = /Authorization:?\s*Bearer|start_login|finish_login|app[-_]token|\.config\/volo|VOLO_CONFIG_DIR|XDG_CONFIG_HOME|token file|\$dir\/token|device[ _](login|code)|\b(volo|volo_app)_|\bvmk_|V_FILES_KEY|V_EMAIL_KEY/i;
 // Hand-written file in plugin-src -> file in the package. The Claude plugin has its own two skill
-// bodies and shares the reference files.
+// bodies and shares the reference files, without the lines about the no-account deploy: its server
+// address (/mcp/claude) does not have those tools.
+const GUEST = /\bguest_(deploy|status)\b/;
 const SHARED = {
   "openai/app-rules.md": "v-deploy/references/app-rules.md",
   "openai/planning.md": "v-migrate/references/planning.md",
@@ -245,7 +247,7 @@ function checkAsks(file, text) {
 
 // ---------- check ----------
 
-const PEOPLE_AND_APIS = /^(\/(v1(\/.*)?|mcp(\/chatgpt)?|oauth\/.*|pricing\/?|terms\/?|privacy\/?|contact|device.*|status|app-login\/.*|billing|starters\/.*|f\/.*)?)?\/?$/;
+const PEOPLE_AND_APIS = /^(\/(v1(\/.*)?|mcp(\/(chatgpt|claude))?|oauth\/.*|pricing\/?|terms\/?|privacy\/?|contact|device.*|status|app-login\/.*|billing|starters\/.*|f\/.*)?)?\/?$/;
 const OUTSIDE = /llms(-full)?\.txt|openapi\.json|\.claude\/skills|\/plugin (marketplace|install)\b|\bv\.tgz\b|https?:\/\/[^\s)"'`<>]*(\.(md|mdc|txt)\b|\/skills?\/)/;
 // What the Claude plugin's skills may not have the agent do: run a download, or read a credential.
 const COMMANDS = /\b(curl|wget|npx)\b|\$\{?[A-Z][A-Z0-9_]{2,}|\.config\/volo|Authorization:?\s*Bearer/;
@@ -271,6 +273,7 @@ function check(files, kind) {
       const at = (why) => fail(file, i + 1, `${why}: ${line.trim().slice(0, 160)}`);
       checkHosts(line, at);
       if (kind === "openai" && hasMoney(line)) at("a plan, price, credit, upgrade or payment word");
+      if (kind === "claude" && GUEST.test(line)) at("a tool that publishes without an account");
       if (CREDENTIALS.test(line)) at("a credential or sign-in the model must not handle");
       // both packages use the server's tools only
       for (const [word] of line.matchAll(/\b[a-z]+(?:_[a-z0-9]+)+\b/g))
@@ -322,6 +325,9 @@ function version(floor, committed, dir, files) {
 function skills(kind, domains) {
   const files = new Map(Object.entries(TEXTS[kind]).map(([from, to]) => [`skills/${to}`, src(`plugin-src/${from}`)]));
   files.set(`skills/${DOMAINS.to}`, domains);
+  if (kind === "claude")
+    for (const to of Object.values(SHARED))
+      files.set(`skills/${to}`, files.get(`skills/${to}`).split("\n").filter((l) => !GUEST.test(l)).join("\n"));
   return files;
 }
 

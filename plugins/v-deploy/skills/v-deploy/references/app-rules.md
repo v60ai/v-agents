@@ -20,7 +20,6 @@ app, unless the built site is in `dist`, `build` or `out`.
 
 - `deploy`: at most 8 MB and 500 files. A bigger app cannot be uploaded with this plugin, unless the user has a
   public image to deploy by digest (`deploy` with `image`).
-- `guest_deploy`: at most 2 MB.
 
 `files` takes text only. Images, fonts and other binary files go in `archive_base64`, a .tar.gz of the app.
 

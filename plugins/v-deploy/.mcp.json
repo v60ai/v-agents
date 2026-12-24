@@ -2,7 +2,7 @@
   "mcpServers": {
     "v": {
       "type": "http",
-      "url": "https://buildonv.com/mcp"
+      "url": "https://buildonv.com/mcp/claude"
     }
   }
 }

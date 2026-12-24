@@ -3,7 +3,7 @@
   "mcpServers": {
     "v": {
       "type": "streamable-http",
-      "url": "https://buildonv.com/mcp"
+      "url": "https://buildonv.com/mcp/claude"
     }
   }
 }

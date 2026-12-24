@@ -5,7 +5,7 @@ set -euo pipefail
 case "$1" in
   claude)
     dir=plugins/v-deploy
-    endpoint=https://buildonv.com/mcp
+    endpoint=https://buildonv.com/mcp/claude
     portal=https://claude.ai/directory/manage
     ;;
   chatgpt)
