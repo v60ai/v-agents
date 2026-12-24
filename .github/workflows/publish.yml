@@ -57,9 +57,14 @@ jobs:
       - name: Build the plugin packages
         id: plugins
         continue-on-error: true
-        run: node scripts/build-plugins.mjs
+        run: |
+          rc=0
+          node scripts/build-plugins.mjs || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit $rc
+      # exit 2: only the ChatGPT package failed; the Claude plugin was written whole and is committed
       - name: Put the packages back if their build failed
-        if: steps.plugins.outcome != 'success'
+        if: steps.plugins.outcome != 'success' && steps.plugins.outputs.rc != '2'
         run: |
           git checkout -q HEAD -- plugins openai
           git clean -fdq -- plugins openai

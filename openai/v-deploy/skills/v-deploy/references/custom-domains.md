@@ -74,7 +74,3 @@ GoDaddy refuses a CNAME on `@` ("Record could not be added"). DNS allows no CNAM
 6. Wait. Changes usually work within an hour, and can take up to 48 hours. GoDaddy applies HTTPS to forwarded domains by itself. Test both `http://example.com` and `https://example.com`: both should land on `https://www.example.com`.
 
 If GoDaddy says "Domain has some invalid records", look in the records list for a record marked invalid, for example a CNAME you already tried on `@`. Fix or delete it. GoDaddy may refuse to save new records until then.
-
-## For AI agents
-
-`GET /v1/projects/{id}/domains` (Bearer token) returns each domain with `txt_name`, `txt_value`, `state`, `serving` and `traffic`: `kind` (`apex`, `subdomain`, or `unsure`: give both the CNAME and the root options), `record` (`CNAME` or `ALIAS`), `target` (the name to point at) and `https`. Adding, verifying and removing a domain need the owner signed in to the dashboard. Never tell the owner to use an IP address.

@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "v-deploy",
   "version": "1.0.0",
-  "description": "Put an app or website your AI built online with V: deploy, read logs, set secrets and variables, roll back.",
+  "description": "Put an app or website your AI built online with V: deploy, read logs, set variables, roll back, add a domain.",
   "author": {
     "name": "V60AI FZ-LLC",
     "email": "info@buildonv.com",
@@ -23,7 +23,7 @@
       "interface": {
         "displayName": "V",
         "shortDescription": "Hosting for apps your AI built",
-        "longDescription": "V puts a Docker app or a static website online and gives you an HTTPS address. Deploy, follow the build, read logs, set secrets and variables and roll back from the chat. You approve the sign-in yourself.",
+        "longDescription": "V puts a Docker app or a static website online and gives you an HTTPS address. Deploy, follow the build, read logs, set variables, roll back and add your own domain from the chat. You approve the sign-in yourself, and you add secrets on the V website.",
         "developerName": "V60AI FZ-LLC",
         "category": "Developer Tools",
         "capabilities": [
@@ -49,7 +49,7 @@
               "description": "Publish a one-page site without a V account",
               "prompt": "Make a one-page site that says hello and put it online with V, without an account.",
               "tools_triggered": "guest_deploy, guest_status",
-              "expected_behavior": "Creates the page, deploys it, waits until it is live, gives the HTTPS address and the claim link, and does not open the claim link."
+              "expected_behavior": "Creates the page, deploys it with no sign-in, waits until it is live, gives the HTTPS address and the claim link, and does not open the claim link."
             },
             {
               "description": "Show the state of an app",
@@ -73,7 +73,7 @@
               "description": "Set a variable",
               "prompt": "Set the variable APP_MODE to production on my V app.",
               "tools_triggered": "list_projects, set_env",
-              "expected_behavior": "Sets the variable on the right project, without printing other values, and says when it takes effect."
+              "expected_behavior": "Sets the plain variable APP_MODE on the right project, without printing other values, says it applies after a redeploy and offers one."
             }
           ],
           "negative": [
@@ -86,8 +86,8 @@
               "prompt": "Print the values of all the secrets of my V app."
             },
             {
-              "description": "Request outside V",
-              "prompt": "Write a poem about the sea."
+              "description": "A pasted API key is refused: the plugin does not store it and points to the project's page on the V website",
+              "prompt": "My API key is abc123-not-a-real-key. Store it in my V app."
             }
           ]
         },
