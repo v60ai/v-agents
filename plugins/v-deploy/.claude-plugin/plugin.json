@@ -1,6 +1,6 @@
 {
   "name": "v-deploy",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Put an app or website your AI built online with V: deploy, read logs, set secrets, roll back, add a domain.",
   "author": {
     "name": "V60AI FZ-LLC",

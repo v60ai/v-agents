@@ -415,7 +415,7 @@ function chatgpt(domains, claudeDir) {
   openai.set("mcp.json", src("plugin-src/openai/mcp.json"));
   openai.set("README.md", src("plugin-src/openai/README.md"));
   openai.set("LICENSE", src("LICENSE"));
-  openai.set("assets/icon.png", readFileSync(join(ROOT, claudeDir, "assets/icon.png")));
+  openai.set("assets/icon.png", readFileSync(join(ROOT, claudeDir, ".claude-plugin/icon.png")));
   const manifest = JSON.parse(src("plugin-src/openai/plugin.json"));
   const committed = join(ROOT, openaiDir, "plugin.json");
   const old = existsSync(committed) ? JSON.parse(readFileSync(committed)).version : null;
