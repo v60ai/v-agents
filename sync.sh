@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# Refresh the skills and the CLI from what buildonv.com publishes. Review the diff before you commit.
+# Refresh the CLI and both plugin packages from what buildonv.com publishes. Review the diff before you commit.
+# `sync.sh cli` refreshes only the CLI (the workflow builds the plugins in a step of its own).
 set -euo pipefail
 cd "$(dirname "$0")"
 site=https://buildonv.com
-for s in v-deploy v-migrate; do
-  mkdir -p "plugins/v-deploy/skills/$s"
-  curl -fsS "$site/.well-known/skills/$s/SKILL.md" -o "plugins/v-deploy/skills/$s/SKILL.md"
-done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 curl -fsS "$site/cli/v.tgz" | tar -xz -C "$tmp"
@@ -19,3 +16,4 @@ const fs = require("fs"), p = JSON.parse(fs.readFileSync("cli/package.json"));
 p.license = "MIT";
 p.repository = { type: "git", url: "git+https://github.com/v60ai/v-agents.git", directory: "cli" };
 fs.writeFileSync("cli/package.json", JSON.stringify(p, null, 2) + "\n");'
+[[ ${1:-} == cli ]] || node scripts/build-plugins.mjs

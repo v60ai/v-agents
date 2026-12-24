@@ -1,5 +1,7 @@
 # Keeps this repo and the npm package `buildonv` equal to what buildonv.com serves.
-# sync: refresh the skills and the CLI (sync.sh) and commit what changed.
+# sync: refresh the CLI (sync.sh) and the plugin packages (scripts/build-plugins.mjs) and commit what
+#   changed. A failed plugin build writes nothing and does not stop the CLI.
+# plugins: fails the run when the plugin build failed.
 # publish: put a CLI version on npm that is not there yet. npm trusts this file in this repo
 #   (trusted publishing), so there is no npm token or password anywhere. It runs only while the
 #   repository variable NPM_PUBLISH is "on".
@@ -26,6 +28,7 @@ jobs:
       contents: write
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
+      plugins: ${{ steps.plugins.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -35,7 +38,7 @@ jobs:
       - name: Refresh from buildonv.com
         run: |
           old=$(node -p 'require("./cli/package.json").version')
-          bash sync.sh
+          bash sync.sh cli
           node -e '
           const p = require("./cli/package.json"), old = process.argv[1].split(".").map(Number);
           const now = p.version.split(".").map(Number);
@@ -51,17 +54,36 @@ jobs:
             exit 1
           fi
           node cli/bin.mjs --help > /dev/null
+      - name: Build the plugin packages
+        id: plugins
+        continue-on-error: true
+        run: node scripts/build-plugins.mjs
+      - name: Put the packages back if their build failed
+        if: steps.plugins.outcome != 'success'
+        run: |
+          git checkout -q HEAD -- plugins openai
+          git clean -fdq -- plugins openai
       - name: Commit what changed
         id: commit
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add cli plugins
+            git add cli plugins openai
             git commit -m "chore: sync skills and CLI from buildonv.com"
             git push
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  plugins:
+    needs: sync
+    if: needs.sync.outputs.plugins == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "::error::the plugin build failed, see the step 'Build the plugin packages' in the sync job"
+          exit 1
 
   publish:
     needs: sync

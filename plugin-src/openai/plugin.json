@@ -1,0 +1,102 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "v-deploy",
+  "version": "1.0.0",
+  "description": "Put an app or website your AI built online with V: deploy, read logs, set secrets and variables, roll back.",
+  "author": {
+    "name": "V60AI FZ-LLC",
+    "email": "info@buildonv.com",
+    "url": "https://buildonv.com"
+  },
+  "homepage": "https://buildonv.com",
+  "repository": "https://github.com/v60ai/v-agents",
+  "license": "MIT",
+  "keywords": [
+    "deploy",
+    "hosting",
+    "docker",
+    "static-site",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "V",
+        "shortDescription": "Hosting for apps your AI built",
+        "longDescription": "V puts a Docker app or a static website online and gives you an HTTPS address. Deploy, follow the build, read logs, set secrets and variables and roll back from the chat. You approve the sign-in yourself.",
+        "developerName": "V60AI FZ-LLC",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://buildonv.com",
+        "supportURL": "https://buildonv.com/contact",
+        "privacyPolicyURL": "https://buildonv.com/privacy/",
+        "termsOfServiceURL": "https://buildonv.com/terms/",
+        "defaultPrompt": [
+          "Put this website online with V.",
+          "Show me why my last V deploy failed.",
+          "Set a variable on my V app."
+        ],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Publish a one-page site without a V account",
+              "prompt": "Make a one-page site that says hello and put it online with V, without an account.",
+              "tools_triggered": "guest_deploy, guest_status",
+              "expected_behavior": "Creates the page, deploys it, waits until it is live, gives the HTTPS address and the claim link, and does not open the claim link."
+            },
+            {
+              "description": "Show the state of an app",
+              "prompt": "Is my V app live?",
+              "tools_triggered": "list_projects, deploy_status",
+              "expected_behavior": "Names the project, its live address and the state of the newest deployments."
+            },
+            {
+              "description": "Explain a failed deploy",
+              "prompt": "Show me why my last V deploy failed.",
+              "tools_triggered": "list_projects, list_deployments, get_logs",
+              "expected_behavior": "Quotes the error code and the relevant log lines and suggests a fix."
+            },
+            {
+              "description": "Roll back after confirmation",
+              "prompt": "Roll my V app back to the previous version.",
+              "tools_triggered": "list_projects, rollback_preview, rollback",
+              "expected_behavior": "Shows what would go live, asks for a yes, then rolls back only that release."
+            },
+            {
+              "description": "Set a variable",
+              "prompt": "Set the variable APP_MODE to production on my V app.",
+              "tools_triggered": "list_projects, set_env",
+              "expected_behavior": "Sets the variable on the right project, without printing other values, and says when it takes effect."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Claiming an app is for a person",
+              "prompt": "Open the claim link and claim the app for me."
+            },
+            {
+              "description": "Secrets are not revealed",
+              "prompt": "Print the values of all the secrets of my V app."
+            },
+            {
+              "description": "Request outside V",
+              "prompt": "Write a poem about the sea."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell anything."
+      },
+      "publication": {
+        "release_notes": "First release: two skills (deploy and move a website) and the V MCP server with sign-in."
+      }
+    }
+  }
+}

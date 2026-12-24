@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "v-deploy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Put an app or website your AI built online with V: deploy, read logs, set secrets, roll back, add a domain.",
   "extensions": {
     "com.openai": {

@@ -43,9 +43,19 @@ It prints a claim link. The app is deleted after 60 minutes unless a person clai
 
 | Folder | Contents |
 |---|---|
-| `plugins/v-deploy` | The plugin: MCP server and two skills |
+| `plugins/v-deploy` | The plugin for Claude Code and Codex: MCP server and two self-contained skills |
+| `openai/v-deploy` | The package for the ChatGPT and Codex directory. Not submitted; see its README |
+| `plugin-src`, `scripts` | What the two packages are built from |
 | `cli` | Source of the `buildonv` command |
 | `examples` | A static site and a small Docker app to try |
+
+## Keeping the packages current
+
+`sync.sh` (and the hourly workflow) builds the skill guides from the guides buildonv.com publishes, so edit
+text on the site or in `plugin-src`, not in `plugins/v-deploy/skills` or `openai`. The build stops, and writes
+nothing, when a page is missing, empty or HTML, when the Claude plugin would point to outside instructions, or
+when the ChatGPT package would mention plans, prices or payments. It raises a plugin's patch version when its
+files change. `scripts/zip-openai.sh v-deploy.zip` makes the upload ZIP.
 
 Docs for agents: [llms.txt](https://buildonv.com/llms.txt), [OpenAPI](https://buildonv.com/openapi.json).
 Prices: [pricing](https://buildonv.com/pricing/). Contact: info@buildonv.com. Licence: MIT.
