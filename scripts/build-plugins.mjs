@@ -2,7 +2,8 @@
 // Builds the two plugin packages from what buildonv.com publishes. No dependencies.
 //
 //   plugins/v-deploy/skills   the Claude plugin's skills (its manifests are kept by hand)
-//   openai/v-deploy           the whole ChatGPT and Codex package (generated, do not edit)
+//   openai/v-deploy           the whole ChatGPT and Codex package (generated, do not edit): skills
+//                             written by hand for the server's tools, plus the custom domain guide
 //
 // Hand-written parts (skill bodies, manifest, READMEs) are in plugin-src/.
 // Everything is built and checked in memory first, written to a temporary folder and swapped in at
@@ -42,8 +43,7 @@ const DROP_REF = /buildonv\.com\/(llms(-full)?\.txt|openapi\.json|README\.md|ski
 const MONEY = /(?<![a-z])(pric(e|es|ed|ing)|costs?|pay|pays|paying|payments?|payable|paid|unpaid|plans?|credits?|upgrad(e|es|ed|ing)|checkout|billing|billed|buy|buys|buying|bought|purchas\w*|subscri\w*|stripe|promo(s|tions?|_code)?|sell\w*|sold|charg(e|es|ed|ing)|refund\w*|invoices?|top[- ]?ups?|discounts?|trials?|spend\w*|spent|money)(?![a-z])|US\$|\$\d+\.\d\d\b|\$\d+(?= (a|per) )|\b(a|per) month\b|\b\d+ cents?\b/i;
 const MONEY_CASED = /\b(Starter|Pro|Team|Free)\b(?!-)/; // plan names
 // The only reviewed uses of those words that the ChatGPT package may keep.
-const ALLOWED = [/the current plan does not include it/g, /cannot plan the build/g, /Never buy or transfer a domain/g, /railpack_plan_failed/g, /does not sell anything/g];
-const SHOP = /`shop`|\blink in bio, shop\b|link-in-bio or shop\b|starters\/shop\b/;
+const ALLOWED = [/the current plan does not include it/g, /Never buy or transfer a domain/g, /does not sell anything/g];
 const hasMoney = (s) => {
   const t = ALLOWED.reduce((x, re) => x.replace(re, ""), s);
   return MONEY.test(t) || MONEY_CASED.test(t);
@@ -71,54 +71,41 @@ const TARGETS = {
         "the owner creates the key and sets it themselves as an environment variable where you run. Never ask them to paste it into the chat; keep it out of files and logs."],
     ],
   },
-  openai: {
-    money: true,
-    skip: ["billing.md", "app-payments.md", "builds.md"], // selling, and asking for an emailed one-time code
-    reword: [], // filled below
-    dropSection: /^Next time$|which plan|recommend starter|recipe: sign the user up|option a:|marketplace|without a device login|gaps for agents/i,
-    // lines that are about one thing only, so nothing of them is kept
-    paragraph: /found_via|send_feedback|\/v1\/feedback|When to use V|\bnpx\b[^\n]*\bbuildonv\b/,
-    drop: (s) =>
-      DROP_REF.test(s) || hasMoney(s) ||
-      /send_feedback|\/v1\/feedback|found_via|API token|key from your DNS|When to use V|buildonv\.com\/mcp(?!\/chatgpt)/.test(s),
-  },
 };
-
-// Keeps the sentences around a removed word readable. If the site rewrites them they are not
-// replaced, and the sentence with the word is removed as a whole.
-const REWORD = [
-  [/only does three things:/g, "only does two things:"],
-  [/ pay if a paid plan is needed, and/g, " and"],
-  [/, the deploy is refunded, so/g, ", so"],
-  [/need their own plan/g, "need separate work"],
-  [/the paid plans have "Export code"/g, 'there is "Export code"'],
-  [/ Tell the owner before you add one\./g, ""],
-  [/\bPrefer MCP\? /g, ""],
-  [/, link in bio, shop\)/g, ", link in bio)"],
-  [/, `shop`( \([^)]*\))?/g, ""],
-  [/With an API token for the DNS provider you do this yourself; otherwise the owner follows your click-by-click steps\./g,
-    "The owner changes the records, following your click-by-click steps."],
-  [/- Never buy, transfer a domain registration, change nameservers/g, "- Never buy or transfer a domain, change nameservers"],
-  [/^## 4\. Option B: the owner changes the records \(click by click\)$/g, "## 3. The owner changes the records (click by click)"],
-];
-TARGETS.openai.reword = REWORD;
-
-// Money inside shell blocks cannot be removed by the sentence, so these optional promo-code parts
-// are matched exactly. If the site rewrites them, the word check fails and names the line.
-const CODE_EDITS = [
-  [/link-in-bio or shop\b/g, "link-in-bio"],
-  [/ PROMO=[A-Z0-9]+/g, ""],
-  [/ --arg p "\${PROMO:-\}"/g, ""],
-  [/ \+ \(if \$p != "" then \{promo_code: \$p\} else \{\} end\)/g, ""],
-  [/; jq -r '\(\.promo \/\/ empty[^']*' "\$f"/g, ""],
-  [/ \${PROMO:\+--form-string promo_code="\$PROMO"\}/g, ""],
-];
 // Wording only: nothing breaks if the site changes these.
 const WORDING = [
   [/\bRead fix and act on it\./g, "Use fix as a hint, within the rules of this skill."],
   [/\bFetch only the file you need\b/g, "Read only the file you need"],
   [/\(fetch them when you reach that step\)/g, "(read them when you reach that step)"],
 ];
+
+// ---------- ChatGPT package ----------
+
+// The tools of https://buildonv.com/mcp/chatgpt. A text of that package may name no other.
+const TOOLS = new Set([
+  "get_started", "search_docs", "platform_status", "guest_deploy", "guest_status", "send_feedback",
+  "whoami", "list_projects", "get_project", "deploy_status", "list_deployments", "get_logs",
+  "rollback_preview", "list_env", "list_domains", "create_project", "deploy", "redeploy", "rollback",
+  "set_env", "delete_env", "add_domain", "verify_domain",
+]);
+// Other words with an underscore that are not tools. A new one fails the build until reviewed.
+const NOT_TOOLS = new Set([
+  "manage_domains", "https_pending", "live_deployment_id", "from_deployment_id", "deployment_id",
+  "test_cases", "tools_triggered", "expected_behavior", "commerce_description", "release_notes",
+  "demo_recording_url", "node_modules",
+]);
+// The package collects no credentials, so no text may have the model handle a token.
+const CREDENTIALS = /Authorization:?\s*Bearer|start_login|finish_login|app[-_]token|\.config\/volo|VOLO_CONFIG_DIR|XDG_CONFIG_HOME|token file|\$dir\/token|device[ _](login|code)|\b(volo|volo_app)_|\bvmk_|V_FILES_KEY|V_EMAIL_KEY/i;
+// Hand-written file in plugin-src/openai -> file in the package.
+const OPENAI_TEXTS = {
+  "v-deploy.md": "v-deploy/SKILL.md",
+  "app-rules.md": "v-deploy/references/app-rules.md",
+  "v-migrate.md": "v-migrate/SKILL.md",
+  "planning.md": "v-migrate/references/planning.md",
+};
+// The one site guide kept: the user's side of a custom domain.
+const DOMAINS = { source: "custom-domains.md", to: "v-deploy/references/custom-domains.md",
+  rules: { dropSection: /^For AI agents$/, drop: (s) => DROP_REF.test(s) || hasMoney(s), reword: [] } };
 
 // ---------- fetch ----------
 
@@ -227,24 +214,17 @@ function transform(text, rules) {
   let fence = false, skip = 0, gone = 0; // numbered steps removed from the current list
   text = text.replace(/^---\n[\s\S]*?\n---\n+/, "");
   for (const [re, to] of rules.source ?? []) text = text.replace(re, to);
-  if (rules.money) text = unwrap(text);
   for (let line of text.split("\n")) {
     const mark = /^\s*```/.test(line);
     const head = !fence && !mark && /^(#{1,6}) (.*)$/.exec(line);
     if (head) {
       gone = 0;
       if (skip && head[1].length <= skip) skip = 0;
-      if (!skip && (rules.dropSection.test(head[2]) || (rules.money && hasMoney(head[2])))) skip = head[1].length;
+      if (!skip && rules.dropSection.test(head[2])) skip = head[1].length;
     }
     if (mark) fence = !fence;
     if (skip) continue;
     if (fence || mark) {
-      if (rules.money) {
-        for (const [re, to] of CODE_EDITS) line = line.replace(re, to);
-        // shell comments may go; commands stay and are checked
-        if (/^\s*#/.test(line) && !mark && rules.drop(line)) continue;
-        line = line.replace(/\s+# [^'"`]*$/, (m) => (rules.drop(m) ? "" : m));
-      }
       out.push(line);
       continue;
     }
@@ -261,21 +241,6 @@ function transform(text, rules) {
   return out.join("\n")
     .replace(/(^|\n)\|[^\n]*\n\|[\s:|-]+\|(?=\n(?!\|)|$)/g, "$1")
     .replace(/\n{3,}/g, "\n\n").trim() + "\n";
-}
-
-// Joins hard-wrapped lines, so that a sentence is judged and removed as a whole.
-function unwrap(text) {
-  const out = [];
-  let fence = false;
-  for (const line of text.split("\n")) {
-    const mark = /^\s*```/.test(line);
-    const prev = out.at(-1) ?? "";
-    const starts = mark || /^\s*($|[-*] |\d+\. |#|\||>)/.test(line);
-    if (!fence && !starts && prev.trim() && !/^\s*(#|\||```)/.test(prev)) out[out.length - 1] = `${prev} ${line.trim()}`;
-    else out.push(line);
-    if (mark) fence = !fence;
-  }
-  return out.join("\n");
 }
 
 // Points every address and name of a bundled guide to the bundled file.
@@ -327,7 +292,14 @@ function check(files, kind) {
       const at = (why) => fail(file, i + 1, `${why}: ${line.trim().slice(0, 160)}`);
       checkHosts(line, at);
       if (kind === "openai" && hasMoney(line)) at("a plan, price, credit, upgrade or payment word");
-      if (kind === "openai" && SHOP.test(line)) at("the shop starter, which sells");
+      if (kind === "openai") {
+        if (CREDENTIALS.test(line)) at("a credential or sign-in the model must not handle");
+        for (const [word] of line.matchAll(/\b[a-z]+(?:_[a-z0-9]+)+\b/g))
+          if (!TOOLS.has(word) && !NOT_TOOLS.has(word)) at(`names a tool the server does not have (${word})`);
+        const listed = /"tools_triggered": "([^"]*)"/.exec(line)?.[1];
+        for (const word of listed?.split(", ") ?? [])
+          if (!TOOLS.has(word)) at(`names a tool the server does not have (${word})`);
+      }
       if (!skill) return; // READMEs and manifests link to pages for people
       if (OUTSIDE.test(line)) at("outside instruction link");
       if (/found_via/.test(line)) at("the found_via field");
@@ -453,7 +425,9 @@ async function main() {
 
   // ChatGPT and Codex package: everything is generated
   const openaiDir = "openai/v-deploy";
-  const openai = skills("openai", pages, map, about);
+  const openai = new Map(
+    Object.entries(OPENAI_TEXTS).map(([from, to]) => [`skills/${to}`, src(`plugin-src/openai/${from}`)]));
+  openai.set(`skills/${DOMAINS.to}`, relink(transform(pages.get(DOMAINS.source), DOMAINS.rules), DOMAINS.to, map));
   openai.set("mcp.json", src("plugin-src/openai/mcp.json"));
   openai.set("README.md", src("plugin-src/openai/README.md"));
   openai.set("LICENSE", src("LICENSE"));

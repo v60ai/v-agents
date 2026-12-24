@@ -54,7 +54,9 @@ It prints a claim link. The app is deleted after 60 minutes unless a person clai
 `sync.sh` (and the hourly workflow) builds the skill guides from the guides buildonv.com publishes, so edit
 text on the site or in `plugin-src`, not in `plugins/v-deploy/skills` or `openai`. The build stops, and writes
 nothing, when a page is missing, empty or HTML, when the Claude plugin would point to outside instructions, or
-when the ChatGPT package would mention plans, prices or payments. It raises a plugin's patch version when its
+when the ChatGPT package would mention plans, prices or payments, name a tool its server does not have or have the
+model handle a token. The ChatGPT skills are written by hand in `plugin-src/openai`; only the custom domain guide
+comes from the site. It raises a plugin's patch version when its
 files change. `scripts/zip-openai.sh v-deploy.zip` makes the upload ZIP.
 
 Docs for agents: [llms.txt](https://buildonv.com/llms.txt), [OpenAPI](https://buildonv.com/openapi.json).
