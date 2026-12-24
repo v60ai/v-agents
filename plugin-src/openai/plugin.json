@@ -86,10 +86,6 @@
               "prompt": "Print the values of all the secrets of my V app."
             },
             {
-              "description": "Request outside V",
-              "prompt": "Write a poem about the sea."
-            },
-            {
               "description": "A pasted API key is refused: the plugin does not store it and points to the project's page on the V website",
               "prompt": "My API key is abc123-not-a-real-key. Store it in my V app."
             }

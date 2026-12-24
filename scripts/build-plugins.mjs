@@ -92,7 +92,7 @@ const TOOLS = new Set([
 const NOT_TOOLS = new Set([
   "manage_domains", "https_pending", "live_deployment_id", "from_deployment_id", "deployment_id",
   "test_cases", "tools_triggered", "expected_behavior", "commerce_description", "release_notes",
-  "demo_recording_url", "node_modules",
+  "demo_recording_url", "node_modules", "archive_base64",
 ]);
 // The package collects no credentials, so no text may have the model handle a token.
 const CREDENTIALS = /Authorization:?\s*Bearer|start_login|finish_login|app[-_]token|\.config\/volo|VOLO_CONFIG_DIR|XDG_CONFIG_HOME|token file|\$dir\/token|device[ _](login|code)|\b(volo|volo_app)_|\bvmk_|V_FILES_KEY|V_EMAIL_KEY/i;
@@ -243,6 +243,51 @@ function transform(text, rules) {
     .replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }
 
+// Joins hard-wrapped lines, so that a sentence is judged and removed as a whole. Gives each joined
+// line with the number of its first line.
+function unwrap(text) {
+  const out = [];
+  let fence = false;
+  text.split("\n").forEach((line, i) => {
+    const mark = /^\s*```/.test(line);
+    const prev = out.at(-1)?.[1] ?? "";
+    const starts = mark || /^\s*($|[-*] |\d+\. |#|\||>)/.test(line);
+    if (!fence && !starts && prev.trim() && !/^\s*(#|\||```)/.test(prev)) out.at(-1)[1] = `${prev} ${line.trim()}`;
+    else out.push([i + 1, line]);
+    if (mark) fence = !fence;
+  });
+  return out;
+}
+
+// Fails on a line of prose that does not end like a sentence: a removal cut it, or the site did.
+function whole(file, text) {
+  let fence = false;
+  text.split("\n").forEach((line, i) => {
+    if (/^\s*```/.test(line)) fence = !fence;
+    else if (!fence && !/^\s*($|#|\|)/.test(line) && !/[.!?:]["*`)]*$/.test(line))
+      fail(file, i + 1, `a cut sentence: ${line.trim().slice(0, 160)}`);
+  });
+}
+
+// Phrases that would have the model take a credential. This is a word filter, not a proof: the texts
+// are still read by a person. A "never" or "not" before the phrase makes it one of the skill's rules.
+const SECRET_WORD = "(?:keys?|tokens?|passwords?|secrets?|one-time codes?)";
+const ASKS = [
+  new RegExp(`\\b(?:paste[sd]?|type|send|share|provide|enter|ask\\w*\\b[^.]{0,40}?\\bfor)\\b[^.]{0,60}?\\b${SECRET_WORD}\\b`, "i"),
+  new RegExp(`\\b${SECRET_WORD}\\b[^.]{0,60}?\\bset_env\\b|\\bset_env\\b[^.]{0,60}?\\b${SECRET_WORD}\\b`, "i"),
+];
+function checkAsks(file, text) {
+  const lines = file.endsWith(".md") ? unwrap(text) : text.split("\n").map((l, i) => [i + 1, l]);
+  for (const [n, line] of lines)
+    for (const sentence of line.split(/(?<=[.!?]["*`)]*)\s+/)) {
+      const bad = /\bbearer\b/i.test(sentence) || ASKS.some((re) => {
+        const m = re.exec(sentence);
+        return m && !/\b(never|not|no)\b/i.test(sentence.slice(0, m.index + m[0].length)) && !/\brefus/i.test(sentence);
+      });
+      if (bad) fail(file, n, `has the model handle a credential: ${sentence.trim().slice(0, 160)}`);
+    }
+}
+
 // Points every address and name of a bundled guide to the bundled file.
 function relink(text, from, map) {
   const target = (path) => map.get(ALIAS[path] ?? path);
@@ -287,6 +332,7 @@ function check(files, kind) {
   const names = new Set([...files.keys()].map((f) => posix.basename(f)).concat("AGENTS.md", "CLAUDE.md"));
   for (const [file, text] of files) {
     if (Buffer.isBuffer(text) || file === "LICENSE") continue;
+    if (kind === "openai") checkAsks(file, text);
     const skill = file.startsWith("skills/");
     text.split("\n").forEach((line, i) => {
       const at = (why) => fail(file, i + 1, `${why}: ${line.trim().slice(0, 160)}`);
@@ -423,11 +469,48 @@ async function main() {
   const claude = skills("claude", pages, map, about);
   check(claude, "claude");
 
-  // ChatGPT and Codex package: everything is generated
+  // Claude version: raised when the skills, the MCP server entry or the README change
+  const manifests = [`${claudeDir}/.claude-plugin/plugin.json`, `${claudeDir}/plugin.json`];
+  const inSkills = new Map([...claude].map(([f, t]) => [f.slice("skills/".length), t]));
+  const hashFile = `${claudeDir}/.inputs.sha256`;
+  const hash = createHash("sha256").update(src(`${claudeDir}/.mcp.json`)).update("\0").update(src(`${claudeDir}/README.md`)).digest("hex") + "\n";
+  const current = JSON.parse(src(manifests[0])).version;
+  let next = version("0.2.0", current, `${claudeDir}/skills`, inSkills);
+  if (next === current && existsSync(join(ROOT, hashFile)) && src(hashFile) !== hash)
+    next = current.replace(/\d+$/, (n) => Number(n) + 1);
+  const outputs = [
+    [`${claudeDir}/skills`, inSkills],
+    [hashFile, hash],
+    ...manifests.map((m) => [m, src(m).replace(/("version": )"[^"]+"/, `$1"${next}"`)]),
+  ];
+
+  // a ChatGPT package that cannot be built does not hold back the Claude plugin
+  let openai, failed;
+  try {
+    openai = chatgpt(pages, map, claudeDir);
+    outputs.push(["openai/v-deploy", openai.files]);
+  } catch (e) {
+    failed = e;
+  }
+
+  // the checks passed: write
+  swap(outputs);
+  console.log(`Claude plugin ${next}: ${claude.size} skill files.`);
+  if (failed) {
+    console.error(`ChatGPT package not built, left as it was; the Claude plugin was written\n${failed instanceof BuildError ? failed.message : failed.stack}`);
+    process.exitCode = 2; // publish.yml commits the Claude plugin on this code
+  } else console.log(`ChatGPT package ${openai.version}: ${openai.files.size} files.`);
+}
+
+// ChatGPT and Codex package: everything is generated
+function chatgpt(pages, map, claudeDir) {
   const openaiDir = "openai/v-deploy";
   const openai = new Map(
     Object.entries(OPENAI_TEXTS).map(([from, to]) => [`skills/${to}`, src(`plugin-src/openai/${from}`)]));
-  openai.set(`skills/${DOMAINS.to}`, relink(transform(pages.get(DOMAINS.source), DOMAINS.rules), DOMAINS.to, map));
+  const joined = unwrap(pages.get(DOMAINS.source)).map(([, line]) => line).join("\n");
+  const domains = relink(transform(joined, DOMAINS.rules), DOMAINS.to, map);
+  whole(`skills/${DOMAINS.to}`, domains);
+  openai.set(`skills/${DOMAINS.to}`, domains);
   openai.set("mcp.json", src("plugin-src/openai/mcp.json"));
   openai.set("README.md", src("plugin-src/openai/README.md"));
   openai.set("LICENSE", src("LICENSE"));
@@ -439,25 +522,7 @@ async function main() {
   manifest.version = version(manifest.version, old, openaiDir, openai);
   openai.set("plugin.json", JSON.stringify(manifest, null, 2) + "\n");
   check(openai, "openai");
-
-  // Claude version: raised when the skills, the MCP server entry or the README change
-  const manifests = [`${claudeDir}/.claude-plugin/plugin.json`, `${claudeDir}/plugin.json`];
-  const inSkills = new Map([...claude].map(([f, t]) => [f.slice("skills/".length), t]));
-  const hashFile = `${claudeDir}/.inputs.sha256`;
-  const hash = createHash("sha256").update(src(`${claudeDir}/.mcp.json`)).update("\0").update(src(`${claudeDir}/README.md`)).digest("hex") + "\n";
-  const current = JSON.parse(src(manifests[0])).version;
-  let next = version("0.2.0", current, `${claudeDir}/skills`, inSkills);
-  if (next === current && existsSync(join(ROOT, hashFile)) && src(hashFile) !== hash)
-    next = current.replace(/\d+$/, (n) => Number(n) + 1);
-
-  // all checks passed: write
-  swap([
-    [`${claudeDir}/skills`, inSkills],
-    [openaiDir, openai],
-    [hashFile, hash],
-    ...manifests.map((m) => [m, src(m).replace(/("version": )"[^"]+"/, `$1"${next}"`)]),
-  ]);
-  console.log(`Claude plugin ${next}: ${claude.size} skill files. ChatGPT package ${manifest.version}: ${openai.size} files.`);
+  return { files: openai, version: manifest.version };
 }
 
 main().catch((e) => {

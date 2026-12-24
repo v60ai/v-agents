@@ -12,7 +12,8 @@ everything with this plugin's V tools. Before you upload, read [what V can run](
 
 1. **Project:** `list_projects`; use `create_project` for a new app. Never deploy over a project that holds
    something else.
-2. **Deploy:** `deploy` with the files or a .tar.gz archive.
+2. **Deploy:** `deploy` with `files` or a .tar.gz in `archive_base64`. `files` is text only: images, fonts and other
+   binary files go in an archive.
 3. **Follow it:** `deploy_status` every 5 to 10 seconds until `live` or `failed`. `live` with the error code
    `https_pending` has no working HTTPS yet: check again before you give out the address.
 4. **A failure:** `list_deployments` for the error code, `get_logs` for the log lines. Fix the app and deploy again.
@@ -28,7 +29,10 @@ everything with this plugin's V tools. Before you upload, read [what V can run](
 
 `guest_deploy` puts a small app online (at most 2 MB), then `guest_status` with its `deployment_id`. Give the
 user the address, the claim link and when the app expires: it is deleted then unless a person claims it. Each
-call makes a new app.
+call makes a new app. Its `files` are text only too: put binary files in `archive_base64`.
+
+`guest_deploy` has a small daily limit per network address, which other ChatGPT users can share. If it is
+refused for that, offer to connect a V account instead.
 
 ## Other tools
 

@@ -22,6 +22,8 @@ app, unless the built site is in `dist`, `build` or `out`.
   public image to deploy by digest (`deploy` with `image`).
 - `guest_deploy`: at most 2 MB.
 
+`files` takes text only. Images, fonts and other binary files go in `archive_base64`, a .tar.gz of the app.
+
 ## Leave out
 
 `.env` files, keys, certificates, credential files, `.git` and installed dependencies such as `node_modules`.
