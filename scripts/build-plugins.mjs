@@ -2,9 +2,11 @@
 // Builds the two plugin packages from what buildonv.com publishes. No dependencies.
 //
 //   plugins/v-deploy/skills   the Claude plugin's skills (its manifests are kept by hand)
-//   openai/v-deploy           the whole ChatGPT and Codex package (generated, do not edit): skills
-//                             written by hand for the server's tools, plus the custom domain guide
+//   openai/v-deploy           the whole ChatGPT and Codex package (generated, do not edit)
 //
+// The skills of both are written by hand for the tools of V's MCP server, so that no package has the
+// agent run a command, read a saved token or download anything. Only the custom domain guide comes
+// from the site.
 // Hand-written parts (skill bodies, manifest, READMEs) are in plugin-src/.
 // Everything is built and checked in memory first, written to a temporary folder and swapped in at
 // the end: a failure changes nothing.
@@ -17,27 +19,10 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = (process.env.V_SITE || "https://buildonv.com").replace(/\/$/, "");
 
-// ---------- sources ----------
-
-// Published path -> file in the package. The topic guides of skills/index.md are added to it.
-const FIXED = {
-  ".well-known/skills/v-deploy/SKILL.md": "v-deploy/references/start.md",
-  ".well-known/skills/v-migrate/SKILL.md": "v-migrate/references/move.md",
-  "anonymous-deploy.md": "v-deploy/references/anonymous-deploy.md",
-  "builds.md": "v-deploy/references/builds.md",
-  "custom-domains.md": "v-deploy/references/custom-domains.md",
-  "migrate-data.md": "v-migrate/references/migrate-data.md",
-  "migrate-sources.md": "v-migrate/references/migrate-sources.md",
-  "migrate-dns.md": "v-migrate/references/migrate-dns.md",
-};
-// Other addresses of a bundled file.
-const ALIAS = { "skill.md": ".well-known/skills/v-deploy/SKILL.md", "migrate.md": ".well-known/skills/v-migrate/SKILL.md" };
-
 // ---------- rules ----------
 
-// Outside instruction sources the site's guides point to and that are not bundled. The words that
-// point to them are removed. Anything else that looks like one is NOT removed: the check fails.
-const DROP_REF = /buildonv\.com\/(llms(-full)?\.txt|openapi\.json|README\.md|skills\/(?![\w-]+\.md))|\bllms(-full)?\.txt\b|\.claude\/skills|\/plugin (marketplace|install)\b|\bnpx\b[^\n]*\bbuildonv\b|\bcli\/v\.tgz/;
+// Addresses in the site's guide that are instructions for an agent: the words naming them are removed.
+const DROP_REF = /buildonv\.com\/(llms(-full)?\.txt|openapi\.json|README\.md|skills\/)|\bllms(-full)?\.txt\b/;
 
 // Words that must not be in the ChatGPT package (it may not sell, show plans or take payments).
 const MONEY = /(?<![a-z])(pric(e|es|ed|ing)|costs?|pay|pays|paying|payments?|payable|paid|unpaid|plans?|credits?|upgrad(e|es|ed|ing)|checkout|billing|billed|buy|buys|buying|bought|purchas\w*|subscri\w*|stripe|promo(s|tions?|_code)?|sell\w*|sold|charg(e|es|ed|ing)|refund\w*|invoices?|top[- ]?ups?|discounts?|trials?|spend\w*|spent|money)(?![a-z])|US\$|\$\d+\.\d\d\b|\$\d+(?= (a|per) )|\b(a|per) month\b|\b\d+ cents?\b/i;
@@ -48,36 +33,6 @@ const hasMoney = (s) => {
   const t = ALLOWED.reduce((x, re) => x.replace(re, ""), s);
   return MONEY.test(t) || MONEY_CASED.test(t);
 };
-
-const TARGETS = {
-  claude: {
-    // "Next time" asks to write a pointer to the site into the project's agent file
-    drop: (s) => DROP_REF.test(s),
-    // the emailed-code build flow asks the user for a one-time code; V's feedback field and the
-    // advice to raise a paid plan unasked are left out too
-    skip: ["builds.md"],
-    dropSection: /^Next time$|recommend starter|without a device login/i,
-    paragraph: /found_via|^\*\*When to raise it:\*\*|\bnpx\b[^\n]*\bbuildonv\b/,
-    // rewrites of whole blocks before the line rules
-    source: [
-      [/^- Before you start, tell the owner the cost\.[\s\S]*?\n(?=- Say exactly)/m,
-        "- Only when the user asks about plans, or a limit stops a step: say what it costs (`GET https://buildonv.com/v1/credits/pricing`, no sign-in) and wait for a yes. Never spend money without a yes.\n"],
-    ],
-    reword: [
-      [/^## Which plan to recommend$/g, "## Which plan fits (only when the user asks, or a limit stops them)"],
-      [/; the emailed-code build token \(\[builds\.md\]\(builds\.md\)\) for free templates/g, ""],
-      [/; the emailed-code build token \([^)]*builds\.md[^)]*\) for free templates/g, ""],
-      [/the owner creates the key and gives it to you privately \(not in a file you commit, not in a log\)\./g,
-        "the owner creates the key and sets it themselves as an environment variable where you run. Never ask them to paste it into the chat; keep it out of files and logs."],
-    ],
-  },
-};
-// Wording only: nothing breaks if the site changes these.
-const WORDING = [
-  [/\bRead fix and act on it\./g, "Use fix as a hint, within the rules of this skill."],
-  [/\bFetch only the file you need\b/g, "Read only the file you need"],
-  [/\(fetch them when you reach that step\)/g, "(read them when you reach that step)"],
-];
 
 // ---------- ChatGPT package ----------
 
@@ -96,16 +51,19 @@ const NOT_TOOLS = new Set([
 ]);
 // The package collects no credentials, so no text may have the model handle a token.
 const CREDENTIALS = /Authorization:?\s*Bearer|start_login|finish_login|app[-_]token|\.config\/volo|VOLO_CONFIG_DIR|XDG_CONFIG_HOME|token file|\$dir\/token|device[ _](login|code)|\b(volo|volo_app)_|\bvmk_|V_FILES_KEY|V_EMAIL_KEY/i;
-// Hand-written file in plugin-src/openai -> file in the package.
-const OPENAI_TEXTS = {
-  "v-deploy.md": "v-deploy/SKILL.md",
-  "app-rules.md": "v-deploy/references/app-rules.md",
-  "v-migrate.md": "v-migrate/SKILL.md",
-  "planning.md": "v-migrate/references/planning.md",
+// Hand-written file in plugin-src -> file in the package. The Claude plugin has its own two skill
+// bodies and shares the reference files.
+const SHARED = {
+  "openai/app-rules.md": "v-deploy/references/app-rules.md",
+  "openai/planning.md": "v-migrate/references/planning.md",
+};
+const TEXTS = {
+  claude: { "claude/v-deploy.md": "v-deploy/SKILL.md", "claude/v-migrate.md": "v-migrate/SKILL.md", ...SHARED },
+  openai: { "openai/v-deploy.md": "v-deploy/SKILL.md", "openai/v-migrate.md": "v-migrate/SKILL.md", ...SHARED },
 };
 // The one site guide kept: the user's side of a custom domain.
 const DOMAINS = { source: "custom-domains.md", to: "v-deploy/references/custom-domains.md",
-  rules: { dropSection: /^For AI agents$/, drop: (s) => DROP_REF.test(s) || hasMoney(s), reword: [] } };
+  rules: { dropSection: /^For AI agents$/, drop: (s) => DROP_REF.test(s) || hasMoney(s) } };
 
 // ---------- fetch ----------
 
@@ -213,7 +171,6 @@ function transform(text, rules) {
   const out = [];
   let fence = false, skip = 0, gone = 0; // numbered steps removed from the current list
   text = text.replace(/^---\n[\s\S]*?\n---\n+/, "");
-  for (const [re, to] of rules.source ?? []) text = text.replace(re, to);
   for (let line of text.split("\n")) {
     const mark = /^\s*```/.test(line);
     const head = !fence && !mark && /^(#{1,6}) (.*)$/.exec(line);
@@ -228,8 +185,6 @@ function transform(text, rules) {
       out.push(line);
       continue;
     }
-    if (rules.paragraph?.test(line)) continue;
-    for (const [re, to] of [...WORDING, ...rules.reword]) line = line.replace(re, to);
     const kept = prose(line, rules.drop);
     // close the gap a removed step leaves in its numbered list
     const step = /^(\d+)\. /.exec(line)?.[1];
@@ -288,36 +243,15 @@ function checkAsks(file, text) {
     }
 }
 
-// Points every address and name of a bundled guide to the bundled file.
-function relink(text, from, map) {
-  const target = (path) => map.get(ALIAS[path] ?? path);
-  const rel = (path) => posix.relative(posix.dirname(from), target(path));
-  const link = (path) => `[${posix.basename(target(path))}](${rel(path)})`;
-  const url = /https:\/\/buildonv\.com\/([\w./-]*?\.md)/.source;
-  let fence = false;
-  return text.split("\n").map((line) => {
-    if (/^\s*```/.test(line)) fence = !fence;
-    if (fence) return line.replace(new RegExp(url, "g"), (m, p) => (target(p) ? rel(p) : m));
-    return line
-      .replace(/\[(skill|migrate)\.md\](?=\()/g, (m, n) => `[${posix.basename(target(`${n}.md`))}]`)
-      .replace(new RegExp(`\\[([^\\]]*)\\]\\(${url}\\)`, "g"), (m, label, p) => (target(p) ? `[${label}](${rel(p)})` : m))
-      .replace(new RegExp(`(?<!\\]\\()\`?${url}\`?`, "g"), (m, p) => (target(p) ? link(p) : m))
-      // the site's own names for the two entry guides
-      .replace(/(?<![\w/\[.-]|\]\()(skill|migrate)\.md\b(?!\])/g, (m) => link(m));
-  }).join("\n");
-}
-
 // ---------- check ----------
 
 const PEOPLE_AND_APIS = /^(\/(v1(\/.*)?|mcp(\/chatgpt)?|oauth\/.*|pricing\/?|terms\/?|privacy\/?|contact|device.*|status|app-login\/.*|billing|starters\/.*|f\/.*)?)?\/?$/;
-const OUTSIDE = /llms(-full)?\.txt|openapi\.json|\.claude\/skills|\/plugin (marketplace|install)\b|\bnpx\b[^\n]*\bbuildonv\b|\bv\.tgz\b|https?:\/\/(?![\w-]*localhost|[^\s\/]*[${}])[^\s)"'`<>]*(\.(md|mdc|txt)\b|\/skills?\/)/;
+const OUTSIDE = /llms(-full)?\.txt|openapi\.json|https?:\/\/[^\s)"'`<>]*(\.(md|mdc|txt)\b|\/skills?\/)/;
+// What the Claude plugin's skills may not have the agent do: run a download, or read a credential.
+const COMMANDS = /\b(curl|wget|npx)\b|\$\{?[A-Z][A-Z0-9_]{2,}|\.config\/volo|Authorization:?\s*Bearer/;
 
 // The only other hosts a generated file may link to. A new one fails the build until reviewed.
-const HOSTS = new Set([
-  "buildonv.com", "api.buildonv.com", "files.buildonv.com", "....buildonv.com",
-  "agent-plugins.org", "api.cloudflare.com", "buy.stripe.com",
-  "example.com", "www.example.com", "your-app.example", "your-domain", "name", "localhost",
-]);
+const HOSTS = new Set(["buildonv.com", "agent-plugins.org", "your-domain", "example.com", "www.example.com"]);
 const REPO = /^https:\/\/github\.com\/v60ai\//;
 
 function checkHosts(line, at) {
@@ -329,7 +263,6 @@ function checkHosts(line, at) {
 }
 
 function check(files, kind) {
-  const names = new Set([...files.keys()].map((f) => posix.basename(f)).concat("AGENTS.md", "CLAUDE.md"));
   for (const [file, text] of files) {
     if (Buffer.isBuffer(text) || file === "LICENSE") continue;
     if (kind === "openai") checkAsks(file, text);
@@ -338,25 +271,18 @@ function check(files, kind) {
       const at = (why) => fail(file, i + 1, `${why}: ${line.trim().slice(0, 160)}`);
       checkHosts(line, at);
       if (kind === "openai" && hasMoney(line)) at("a plan, price, credit, upgrade or payment word");
-      if (kind === "openai") {
-        if (CREDENTIALS.test(line)) at("a credential or sign-in the model must not handle");
-        for (const [word] of line.matchAll(/\b[a-z]+(?:_[a-z0-9]+)+\b/g))
-          if (!TOOLS.has(word) && !NOT_TOOLS.has(word)) at(`names a tool the server does not have (${word})`);
-        const listed = /"tools_triggered": "([^"]*)"/.exec(line)?.[1];
-        for (const word of listed?.split(", ") ?? [])
-          if (!TOOLS.has(word)) at(`names a tool the server does not have (${word})`);
-      }
+      if (kind === "openai" && CREDENTIALS.test(line)) at("a credential or sign-in the model must not handle");
+      // both packages use the server's tools only
+      for (const [word] of line.matchAll(/\b[a-z]+(?:_[a-z0-9]+)+\b/g))
+        if (!TOOLS.has(word) && !NOT_TOOLS.has(word)) at(`names a tool the server does not have (${word})`);
+      const listed = /"tools_triggered": "([^"]*)"/.exec(line)?.[1];
+      for (const word of listed?.split(", ") ?? [])
+        if (!TOOLS.has(word)) at(`names a tool the server does not have (${word})`);
       if (!skill) return; // READMEs and manifests link to pages for people
+      if (kind === "claude" && COMMANDS.test(line)) at("a download command, variable or credential");
       if (OUTSIDE.test(line)) at("outside instruction link");
-      if (/found_via/.test(line)) at("the found_via field");
-      // a key or token is set by the user, never handed over in the chat
-      if (/gives? (it|the (API )?(key|token)) to you/i.test(line)) at("asks for a key in the chat");
-      for (const m of line.matchAll(/buildonv\.com(\/[^\s)"'`<>\]]*)?/g))
-        if (!PEOPLE_AND_APIS.test((m[1] ?? "").replace(/[?#].*|[.,;:]+$/g, ""))) at("outside instruction link");
       for (const m of line.matchAll(/\]\((?!https?:|#|mailto:)([^)\s]+\.md)\)/g))
         if (!files.has(posix.join(posix.dirname(file), m[1]))) at(`link to a file that is not in the package (${m[1]})`);
-      for (const m of line.matchAll(/(?<![\w/.\[-])([\w-]+\.md)\b/g))
-        if (!names.has(m[1])) at(`names a guide that is not in the package (${m[1]})`);
     });
   }
 }
@@ -389,29 +315,10 @@ function version(floor, committed, dir, files) {
   return `${a}.${b}.${c + 1}`;
 }
 
-function skills(kind, pages, map, about) {
-  const rules = TARGETS[kind];
-  const files = new Map();
-  // a sentence that names a guide this package leaves out goes with it
-  const left = rules.skip ? new RegExp(`(?<![\\w-])(${rules.skip.join("|").replaceAll(".", "\\.")})\\b`) : null;
-  const drop = (s) => rules.drop(s) || Boolean(left?.test(s));
-  for (const [path, to] of map) {
-    if (rules.skip?.includes(posix.basename(to))) continue;
-    files.set(`skills/${to}`, relink(transform(pages.get(path), { ...rules, drop }), to, map));
-  }
-  for (const skill of ["v-deploy", "v-migrate"]) {
-    // the topic guides and migration guides, listed in the hand-written skill body
-    const guides = [...map]
-      .filter(([path, to]) => to.startsWith(`${skill}/`) && (about.has(path) || /\/migrate-/.test(to)) && files.has(`skills/${to}`))
-      .map(([path, to]) => {
-        const name = posix.basename(to);
-        const title = /^# (.+)$/m.exec(files.get(`skills/${to}`))?.[1] ?? name;
-        const use = about.get(path);
-        return `- [${title}](references/${name})${use && !drop(use) ? `: ${use}` : ""}`;
-      });
-    const template = src(`plugin-src/${kind}/${skill}.md`);
-    files.set(`skills/${skill}/SKILL.md`, template.replace("{{guides}}", () => guides.join("\n")));
-  }
+// The skill files of one package: the hand-written texts and the custom domain guide.
+function skills(kind, domains) {
+  const files = new Map(Object.entries(TEXTS[kind]).map(([from, to]) => [`skills/${to}`, src(`plugin-src/${from}`)]));
+  files.set(`skills/${DOMAINS.to}`, domains);
   return files;
 }
 
@@ -449,33 +356,23 @@ function swap(outputs) {
 }
 
 async function main() {
-  const index = await page("skills/index.md");
-  const map = new Map(Object.entries(FIXED));
-  const about = new Map();
-  for (const m of index.matchAll(/^- \[[^\]]+\]\(https:\/\/buildonv\.com\/(skills\/([\w-]+\.md))\):\s*(.*)$/gm)) {
-    const to = `v-deploy/references/${m[2]}`;
-    if (map.get(m[1]) !== to && [...map.values()].includes(to))
-      fail(`${SITE}/skills/index.md`, index.slice(0, m.index).split("\n").length, `two sources map to one file (${to})`);
-    map.set(m[1], to);
-    about.set(m[1], m[3].replace(/^.*?(?=Use it to)/, "")); // "Title. Use it to ..." -> "Use it to ..."
-  }
-  if (!about.size) fail(`${SITE}/skills/index.md`, 1, "lists no topic guides");
-  const paths = [...map.keys()];
-  const texts = await Promise.all(paths.map(page)); // every source must be there, used or not
-  const pages = new Map(paths.map((p, i) => [p, texts[i]]));
+  const joined = unwrap(await page(DOMAINS.source)).map(([, line]) => line).join("\n");
+  const domains = transform(joined, DOMAINS.rules);
+  whole(`skills/${DOMAINS.to}`, domains);
 
   // Claude plugin: only skills/ is generated
   const claudeDir = "plugins/v-deploy";
-  const claude = skills("claude", pages, map, about);
+  const claude = skills("claude", domains);
   check(claude, "claude");
 
   // Claude version: raised when the skills, the MCP server entry or the README change
   const manifests = [`${claudeDir}/.claude-plugin/plugin.json`, `${claudeDir}/plugin.json`];
   const inSkills = new Map([...claude].map(([f, t]) => [f.slice("skills/".length), t]));
-  const hashFile = `${claudeDir}/.inputs.sha256`;
+  // kept outside the plugin: the directory accepts only documents, data and images inside it
+  const hashFile = "plugin-src/claude/.inputs.sha256";
   const hash = createHash("sha256").update(src(`${claudeDir}/.mcp.json`)).update("\0").update(src(`${claudeDir}/README.md`)).digest("hex") + "\n";
   const current = JSON.parse(src(manifests[0])).version;
-  let next = version("0.2.0", current, `${claudeDir}/skills`, inSkills);
+  let next = version("0.3.0", current, `${claudeDir}/skills`, inSkills);
   if (next === current && existsSync(join(ROOT, hashFile)) && src(hashFile) !== hash)
     next = current.replace(/\d+$/, (n) => Number(n) + 1);
   const outputs = [
@@ -487,7 +384,7 @@ async function main() {
   // a ChatGPT package that cannot be built does not hold back the Claude plugin
   let openai, failed;
   try {
-    openai = chatgpt(pages, map, claudeDir);
+    openai = chatgpt(domains, claudeDir);
     outputs.push(["openai/v-deploy", openai.files]);
   } catch (e) {
     failed = e;
@@ -503,14 +400,9 @@ async function main() {
 }
 
 // ChatGPT and Codex package: everything is generated
-function chatgpt(pages, map, claudeDir) {
+function chatgpt(domains, claudeDir) {
   const openaiDir = "openai/v-deploy";
-  const openai = new Map(
-    Object.entries(OPENAI_TEXTS).map(([from, to]) => [`skills/${to}`, src(`plugin-src/openai/${from}`)]));
-  const joined = unwrap(pages.get(DOMAINS.source)).map(([, line]) => line).join("\n");
-  const domains = relink(transform(joined, DOMAINS.rules), DOMAINS.to, map);
-  whole(`skills/${DOMAINS.to}`, domains);
-  openai.set(`skills/${DOMAINS.to}`, domains);
+  const openai = skills("openai", domains);
   openai.set("mcp.json", src("plugin-src/openai/mcp.json"));
   openai.set("README.md", src("plugin-src/openai/README.md"));
   openai.set("LICENSE", src("LICENSE"));

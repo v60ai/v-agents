@@ -51,14 +51,15 @@ It prints a claim link. The app is deleted after 60 minutes unless a person clai
 
 ## Keeping the packages current
 
-`sync.sh` (and the hourly workflow) builds the skill guides from the guides buildonv.com publishes, so edit
-text on the site or in `plugin-src`, not in `plugins/v-deploy/skills` or `openai`. The build stops, and writes
-nothing of the package concerned, when a page is missing, empty or HTML, when the Claude plugin would point to outside instructions, or
-when the ChatGPT package would mention plans, prices or payments, name a tool its server does not have or contain
+The skills of both packages are written by hand in `plugin-src`; `sync.sh` (and the hourly workflow) builds the
+packages and takes only the custom domain guide from buildonv.com. Edit `plugin-src`, not
+`plugins/v-deploy/skills` or `openai`. The build stops, and writes
+nothing of the package concerned, when the page is missing, empty or HTML, when a skill would name a tool the server does
+not have or point to outside instructions, when a Claude skill would have the agent run a download or read a
+credential, or when the ChatGPT package would mention plans, prices or payments or contain
 certain phrases that would have the model take a password, key or token. That last check is a word filter, not a
 proof: read the texts before submitting. A failure in the ChatGPT package alone does not hold back the Claude
-plugin. The ChatGPT skills are written by hand in `plugin-src/openai`; only the custom domain guide
-comes from the site. It raises a plugin's patch version when its
+plugin. It raises a plugin's patch version when its
 files change. `scripts/zip-openai.sh v-deploy.zip` makes the upload ZIP.
 
 Docs for agents: [llms.txt](https://buildonv.com/llms.txt), [OpenAPI](https://buildonv.com/openapi.json).
