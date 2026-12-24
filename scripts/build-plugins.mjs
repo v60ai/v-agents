@@ -246,7 +246,7 @@ function checkAsks(file, text) {
 // ---------- check ----------
 
 const PEOPLE_AND_APIS = /^(\/(v1(\/.*)?|mcp(\/chatgpt)?|oauth\/.*|pricing\/?|terms\/?|privacy\/?|contact|device.*|status|app-login\/.*|billing|starters\/.*|f\/.*)?)?\/?$/;
-const OUTSIDE = /llms(-full)?\.txt|openapi\.json|https?:\/\/[^\s)"'`<>]*(\.(md|mdc|txt)\b|\/skills?\/)/;
+const OUTSIDE = /llms(-full)?\.txt|openapi\.json|\.claude\/skills|\/plugin (marketplace|install)\b|\bv\.tgz\b|https?:\/\/[^\s)"'`<>]*(\.(md|mdc|txt)\b|\/skills?\/)/;
 // What the Claude plugin's skills may not have the agent do: run a download, or read a credential.
 const COMMANDS = /\b(curl|wget|npx)\b|\$\{?[A-Z][A-Z0-9_]{2,}|\.config\/volo|Authorization:?\s*Bearer/;
 
@@ -265,13 +265,13 @@ function checkHosts(line, at) {
 function check(files, kind) {
   for (const [file, text] of files) {
     if (Buffer.isBuffer(text) || file === "LICENSE") continue;
-    if (kind === "openai") checkAsks(file, text);
+    checkAsks(file, text);
     const skill = file.startsWith("skills/");
     text.split("\n").forEach((line, i) => {
       const at = (why) => fail(file, i + 1, `${why}: ${line.trim().slice(0, 160)}`);
       checkHosts(line, at);
       if (kind === "openai" && hasMoney(line)) at("a plan, price, credit, upgrade or payment word");
-      if (kind === "openai" && CREDENTIALS.test(line)) at("a credential or sign-in the model must not handle");
+      if (CREDENTIALS.test(line)) at("a credential or sign-in the model must not handle");
       // both packages use the server's tools only
       for (const [word] of line.matchAll(/\b[a-z]+(?:_[a-z0-9]+)+\b/g))
         if (!TOOLS.has(word) && !NOT_TOOLS.has(word)) at(`names a tool the server does not have (${word})`);
@@ -281,6 +281,9 @@ function check(files, kind) {
       if (!skill) return; // READMEs and manifests link to pages for people
       if (kind === "claude" && COMMANDS.test(line)) at("a download command, variable or credential");
       if (OUTSIDE.test(line)) at("outside instruction link");
+      if (/gives? (it|the (API )?(key|token)) to you/i.test(line)) at("asks for a key in the chat");
+      for (const m of line.matchAll(/buildonv\.com(\/[^\s)"'`<>\]]*)?/g))
+        if (!PEOPLE_AND_APIS.test((m[1] ?? "").replace(/[?#].*|[.,;:]+$/g, ""))) at("outside instruction link");
       for (const m of line.matchAll(/\]\((?!https?:|#|mailto:)([^)\s]+\.md)\)/g))
         if (!files.has(posix.join(posix.dirname(file), m[1]))) at(`link to a file that is not in the package (${m[1]})`);
     });
