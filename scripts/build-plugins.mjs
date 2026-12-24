@@ -5,9 +5,11 @@
 //   openai/v-deploy           the whole ChatGPT and Codex package (generated, do not edit)
 //
 // Hand-written parts (skill bodies, manifest, READMEs) are in plugin-src/.
-// Everything is built and checked in memory first: a failure writes nothing.
+// Everything is built and checked in memory first, written to a temporary folder and swapped in at
+// the end: a failure changes nothing.
 // V_SITE=<url> fetches from another copy of the site (to try the failure cases).
-import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, existsSync, renameSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,7 +42,8 @@ const DROP_REF = /buildonv\.com\/(llms(-full)?\.txt|openapi\.json|README\.md|ski
 const MONEY = /(?<![a-z])(pric(e|es|ed|ing)|costs?|pay|pays|paying|payments?|payable|paid|unpaid|plans?|credits?|upgrad(e|es|ed|ing)|checkout|billing|billed|buy|buys|buying|bought|purchas\w*|subscri\w*|stripe|promo(s|tions?|_code)?|sell\w*|sold|charg(e|es|ed|ing)|refund\w*|invoices?|top[- ]?ups?|discounts?|trials?|spend\w*|spent|money)(?![a-z])|US\$|\$\d+\.\d\d\b|\$\d+(?= (a|per) )|\b(a|per) month\b|\b\d+ cents?\b/i;
 const MONEY_CASED = /\b(Starter|Pro|Team|Free)\b(?!-)/; // plan names
 // The only reviewed uses of those words that the ChatGPT package may keep.
-const ALLOWED = [/the current plan does not include it/g, /cannot plan the build/g, /railpack_plan_failed/g, /does not sell anything/g];
+const ALLOWED = [/the current plan does not include it/g, /cannot plan the build/g, /Never buy or transfer a domain/g, /railpack_plan_failed/g, /does not sell anything/g];
+const SHOP = /`shop`|\blink in bio, shop\b|link-in-bio or shop\b|starters\/shop\b/;
 const hasMoney = (s) => {
   const t = ALLOWED.reduce((x, re) => x.replace(re, ""), s);
   return MONEY.test(t) || MONEY_CASED.test(t);
@@ -48,13 +51,30 @@ const hasMoney = (s) => {
 
 const TARGETS = {
   claude: {
-    dropSection: /^Next time$/, // asks to write a pointer to the site into the project's agent file
+    // "Next time" asks to write a pointer to the site into the project's agent file
     drop: (s) => DROP_REF.test(s),
-    paragraph: /\bnpx\b[^\n]*\bbuildonv\b/,
+    // the emailed-code build flow asks the user for a one-time code; V's feedback field and the
+    // advice to raise a paid plan unasked are left out too
+    skip: ["builds.md"],
+    dropSection: /^Next time$|recommend starter|without a device login/i,
+    paragraph: /found_via|^\*\*When to raise it:\*\*|\bnpx\b[^\n]*\bbuildonv\b/,
+    // rewrites of whole blocks before the line rules
+    source: [
+      [/^- Before you start, tell the owner the cost\.[\s\S]*?\n(?=- Say exactly)/m,
+        "- Only when the user asks about plans, or a limit stops a step: say what it costs (`GET https://buildonv.com/v1/credits/pricing`, no sign-in) and wait for a yes. Never spend money without a yes.\n"],
+    ],
+    reword: [
+      [/^## Which plan to recommend$/g, "## Which plan fits (only when the user asks, or a limit stops them)"],
+      [/; the emailed-code build token \(\[builds\.md\]\(builds\.md\)\) for free templates/g, ""],
+      [/; the emailed-code build token \([^)]*builds\.md[^)]*\) for free templates/g, ""],
+      [/the owner creates the key and gives it to you privately \(not in a file you commit, not in a log\)\./g,
+        "the owner creates the key and sets it themselves as an environment variable where you run. Never ask them to paste it into the chat; keep it out of files and logs."],
+    ],
   },
   openai: {
     money: true,
     skip: ["billing.md", "app-payments.md", "builds.md"], // selling, and asking for an emailed one-time code
+    reword: [], // filled below
     dropSection: /^Next time$|which plan|recommend starter|recipe: sign the user up|option a:|marketplace|without a device login|gaps for agents/i,
     // lines that are about one thing only, so nothing of them is kept
     paragraph: /found_via|send_feedback|\/v1\/feedback|When to use V|\bnpx\b[^\n]*\bbuildonv\b/,
@@ -74,11 +94,19 @@ const REWORD = [
   [/the paid plans have "Export code"/g, 'there is "Export code"'],
   [/ Tell the owner before you add one\./g, ""],
   [/\bPrefer MCP\? /g, ""],
+  [/, link in bio, shop\)/g, ", link in bio)"],
+  [/, `shop`( \([^)]*\))?/g, ""],
+  [/With an API token for the DNS provider you do this yourself; otherwise the owner follows your click-by-click steps\./g,
+    "The owner changes the records, following your click-by-click steps."],
+  [/- Never buy, transfer a domain registration, change nameservers/g, "- Never buy or transfer a domain, change nameservers"],
+  [/^## 4\. Option B: the owner changes the records \(click by click\)$/g, "## 3. The owner changes the records (click by click)"],
 ];
+TARGETS.openai.reword = REWORD;
 
 // Money inside shell blocks cannot be removed by the sentence, so these optional promo-code parts
 // are matched exactly. If the site rewrites them, the word check fails and names the line.
 const CODE_EDITS = [
+  [/link-in-bio or shop\b/g, "link-in-bio"],
   [/ PROMO=[A-Z0-9]+/g, ""],
   [/ --arg p "\${PROMO:-\}"/g, ""],
   [/ \+ \(if \$p != "" then \{promo_code: \$p\} else \{\} end\)/g, ""],
@@ -87,6 +115,7 @@ const CODE_EDITS = [
 ];
 // Wording only: nothing breaks if the site changes these.
 const WORDING = [
+  [/\bRead fix and act on it\./g, "Use fix as a hint, within the rules of this skill."],
   [/\bFetch only the file you need\b/g, "Read only the file you need"],
   [/\(fetch them when you reach that step\)/g, "(read them when you reach that step)"],
 ];
@@ -180,7 +209,9 @@ function prose(line, drop) {
   line = line.replace(/(,| and) \[[^\]]*\]\([^)]*\)/g, (m) => (drop(m) ? "" : m));
   // an error code in a list goes alone, not with the whole list
   line = line
-    .replace(/(, | or )?(\b\d{3}:? )?`[^`]*(credit|plan_limit|unpaid)[^`]*`/g, (m) => (drop(m) ? "" : m))
+    // every code span is matched in turn, so the pairs of backticks stay in step
+    .replace(/(, | or )?(\b\d{3}:? )?`([^`]*)`( \([^()]*\))?/g,
+      (m, sep, status, code) => (/credit|plan_limit|unpaid/.test(code) && drop(m) ? "" : m))
     .replace(/: (, | or )/, ": ")
     .replace(/^(\s*- )\. /, "$1");
   const [, lead, body] = /^(\s*(?:[-*]|\d+\.)\s+|\s*(?:>\s*)?)(.*)$/.exec(line);
@@ -193,13 +224,15 @@ function prose(line, drop) {
 
 function transform(text, rules) {
   const out = [];
-  let fence = false, skip = 0;
+  let fence = false, skip = 0, gone = 0; // numbered steps removed from the current list
   text = text.replace(/^---\n[\s\S]*?\n---\n+/, "");
+  for (const [re, to] of rules.source ?? []) text = text.replace(re, to);
   if (rules.money) text = unwrap(text);
   for (let line of text.split("\n")) {
     const mark = /^\s*```/.test(line);
     const head = !fence && !mark && /^(#{1,6}) (.*)$/.exec(line);
     if (head) {
+      gone = 0;
       if (skip && head[1].length <= skip) skip = 0;
       if (!skip && (rules.dropSection.test(head[2]) || (rules.money && hasMoney(head[2])))) skip = head[1].length;
     }
@@ -216,9 +249,13 @@ function transform(text, rules) {
       continue;
     }
     if (rules.paragraph?.test(line)) continue;
-    for (const [re, to] of rules.money ? [...WORDING, ...REWORD] : WORDING) line = line.replace(re, to);
+    for (const [re, to] of [...WORDING, ...rules.reword]) line = line.replace(re, to);
     const kept = prose(line, rules.drop);
-    if (kept !== null) out.push(kept);
+    // close the gap a removed step leaves in its numbered list
+    const step = /^(\d+)\. /.exec(line)?.[1];
+    if (step === "1") gone = 0;
+    if (kept === null) gone += step ? 1 : 0;
+    else out.push(step ? kept.replace(/^\d+/, step - gone) : kept);
   }
   // tables left with a header only, and runs of blank lines
   return out.join("\n")
@@ -265,6 +302,22 @@ function relink(text, from, map) {
 const PEOPLE_AND_APIS = /^(\/(v1(\/.*)?|mcp(\/chatgpt)?|oauth\/.*|pricing\/?|terms\/?|privacy\/?|contact|device.*|status|app-login\/.*|billing|starters\/.*|f\/.*)?)?\/?$/;
 const OUTSIDE = /llms(-full)?\.txt|openapi\.json|\.claude\/skills|\/plugin (marketplace|install)\b|\bnpx\b[^\n]*\bbuildonv\b|\bv\.tgz\b|https?:\/\/(?![\w-]*localhost|[^\s\/]*[${}])[^\s)"'`<>]*(\.(md|mdc|txt)\b|\/skills?\/)/;
 
+// The only other hosts a generated file may link to. A new one fails the build until reviewed.
+const HOSTS = new Set([
+  "buildonv.com", "api.buildonv.com", "files.buildonv.com", "....buildonv.com",
+  "agent-plugins.org", "api.cloudflare.com", "buy.stripe.com",
+  "example.com", "www.example.com", "your-app.example", "your-domain", "name", "localhost",
+]);
+const REPO = /^https:\/\/github\.com\/v60ai\//;
+
+function checkHosts(line, at) {
+  for (const m of line.matchAll(/(?:https?|wss?|ftp):\/\/[^\s"'`<>()\[\]]+/gi)) {
+    const host = m[0].replace(/^\w+:\/\//, "").split(/[\/?#]/)[0].replace(/(:(\d+|PORT))?[.,;:!*]*$/, "").toLowerCase();
+    if (/^[${]/.test(host) || HOSTS.has(host) || REPO.test(m[0])) continue;
+    at(`link to a host that is not on the list (${host})`);
+  }
+}
+
 function check(files, kind) {
   const names = new Set([...files.keys()].map((f) => posix.basename(f)).concat("AGENTS.md", "CLAUDE.md"));
   for (const [file, text] of files) {
@@ -272,9 +325,14 @@ function check(files, kind) {
     const skill = file.startsWith("skills/");
     text.split("\n").forEach((line, i) => {
       const at = (why) => fail(file, i + 1, `${why}: ${line.trim().slice(0, 160)}`);
+      checkHosts(line, at);
       if (kind === "openai" && hasMoney(line)) at("a plan, price, credit, upgrade or payment word");
+      if (kind === "openai" && SHOP.test(line)) at("the shop starter, which sells");
       if (!skill) return; // READMEs and manifests link to pages for people
       if (OUTSIDE.test(line)) at("outside instruction link");
+      if (/found_via/.test(line)) at("the found_via field");
+      // a key or token is set by the user, never handed over in the chat
+      if (/gives? (it|the (API )?(key|token)) to you/i.test(line)) at("asks for a key in the chat");
       for (const m of line.matchAll(/buildonv\.com(\/[^\s)"'`<>\]]*)?/g))
         if (!PEOPLE_AND_APIS.test((m[1] ?? "").replace(/[?#].*|[.,;:]+$/g, ""))) at("outside instruction link");
       for (const m of line.matchAll(/\]\((?!https?:|#|mailto:)([^)\s]+\.md)\)/g))
@@ -302,10 +360,12 @@ function version(floor, committed, dir, files) {
   const higher = (a, b) => num(a).map((n, i) => n - num(b)[i]).find((d) => d) > 0;
   if (!committed || higher(floor, committed)) return floor;
   const base = join(ROOT, dir);
-  const old = walk(base).map((f) => posix.relative(base, f)).filter((f) => f !== "plugin.json");
-  const next = [...files.keys()].filter((f) => f !== "plugin.json");
+  const old = walk(base).map((f) => posix.relative(base, f));
+  const next = [...files.keys()];
+  // the version line of the manifest is not a change by itself
+  const bytes = (f, data) => (f === "plugin.json" ? Buffer.from(String(data).replace(/"version": "[^"]+"/, "")) : Buffer.from(data));
   const same = old.length === next.length &&
-    next.every((f) => old.includes(f) && Buffer.from(files.get(f)).equals(readFileSync(join(base, f))));
+    next.every((f) => old.includes(f) && bytes(f, files.get(f)).equals(bytes(f, readFileSync(join(base, f)))));
   if (same) return committed;
   const [a, b, c] = num(committed);
   return `${a}.${b}.${c + 1}`;
@@ -337,12 +397,48 @@ function skills(kind, pages, map, about) {
   return files;
 }
 
+// Writes every output (a folder as a map of files, or one file) into a temporary folder, then moves
+// each into place. A failure on the way puts back what was there.
+function swap(outputs) {
+  const tmp = join(ROOT, ".build-tmp");
+  const done = [];
+  rmSync(tmp, { recursive: true, force: true });
+  try {
+    outputs.forEach(([, data], i) => {
+      const files = data instanceof Map ? [...data].map(([f, d]) => [join(tmp, "new", String(i), f), d]) : [[join(tmp, "new", String(i)), data]];
+      for (const [to, d] of files) {
+        mkdirSync(dirname(to), { recursive: true });
+        writeFileSync(to, d);
+      }
+    });
+    mkdirSync(join(tmp, "old"));
+    outputs.forEach(([path], i) => {
+      const to = join(ROOT, path), old = join(tmp, "old", String(i)), had = existsSync(to);
+      if (had) renameSync(to, old);
+      done.push([to, had ? old : null]);
+      mkdirSync(dirname(to), { recursive: true });
+      renameSync(join(tmp, "new", String(i)), to);
+    });
+  } catch (e) {
+    for (const [to, old] of done.reverse()) {
+      rmSync(to, { recursive: true, force: true });
+      if (old) renameSync(old, to);
+    }
+    throw new BuildError(`${e.path ?? "write"}:1: cannot write: ${e.message}`);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   const index = await page("skills/index.md");
   const map = new Map(Object.entries(FIXED));
   const about = new Map();
   for (const m of index.matchAll(/^- \[[^\]]+\]\(https:\/\/buildonv\.com\/(skills\/([\w-]+\.md))\):\s*(.*)$/gm)) {
-    map.set(m[1], `v-deploy/references/${m[2]}`);
+    const to = `v-deploy/references/${m[2]}`;
+    if (map.get(m[1]) !== to && [...map.values()].includes(to))
+      fail(`${SITE}/skills/index.md`, index.slice(0, m.index).split("\n").length, `two sources map to one file (${to})`);
+    map.set(m[1], to);
     about.set(m[1], m[3].replace(/^.*?(?=Use it to)/, "")); // "Title. Use it to ..." -> "Use it to ..."
   }
   if (!about.size) fail(`${SITE}/skills/index.md`, 1, "lists no topic guides");
@@ -365,24 +461,28 @@ async function main() {
   const manifest = JSON.parse(src("plugin-src/openai/plugin.json"));
   const committed = join(ROOT, openaiDir, "plugin.json");
   const old = existsSync(committed) ? JSON.parse(readFileSync(committed)).version : null;
+  openai.set("plugin.json", JSON.stringify(manifest, null, 2) + "\n");
   manifest.version = version(manifest.version, old, openaiDir, openai);
   openai.set("plugin.json", JSON.stringify(manifest, null, 2) + "\n");
   check(openai, "openai");
 
-  // Claude version: raised when the skills change
+  // Claude version: raised when the skills, the MCP server entry or the README change
   const manifests = [`${claudeDir}/.claude-plugin/plugin.json`, `${claudeDir}/plugin.json`];
   const inSkills = new Map([...claude].map(([f, t]) => [f.slice("skills/".length), t]));
-  const next = version("0.2.0", JSON.parse(src(manifests[0])).version, `${claudeDir}/skills`, inSkills);
+  const hashFile = `${claudeDir}/.inputs.sha256`;
+  const hash = createHash("sha256").update(src(`${claudeDir}/.mcp.json`)).update("\0").update(src(`${claudeDir}/README.md`)).digest("hex") + "\n";
+  const current = JSON.parse(src(manifests[0])).version;
+  let next = version("0.2.0", current, `${claudeDir}/skills`, inSkills);
+  if (next === current && existsSync(join(ROOT, hashFile)) && src(hashFile) !== hash)
+    next = current.replace(/\d+$/, (n) => Number(n) + 1);
 
   // all checks passed: write
-  for (const [dir, files, clear] of [[claudeDir, claude, `${claudeDir}/skills`], [openaiDir, openai, openaiDir]]) {
-    rmSync(join(ROOT, clear), { recursive: true, force: true });
-    for (const [f, data] of files) {
-      mkdirSync(dirname(join(ROOT, dir, f)), { recursive: true });
-      writeFileSync(join(ROOT, dir, f), data);
-    }
-  }
-  for (const m of manifests) writeFileSync(join(ROOT, m), src(m).replace(/("version": )"[^"]+"/, `$1"${next}"`));
+  swap([
+    [`${claudeDir}/skills`, inSkills],
+    [openaiDir, openai],
+    [hashFile, hash],
+    ...manifests.map((m) => [m, src(m).replace(/("version": )"[^"]+"/, `$1"${next}"`)]),
+  ]);
   console.log(`Claude plugin ${next}: ${claude.size} skill files. ChatGPT package ${manifest.version}: ${openai.size} files.`);
 }
 

@@ -95,7 +95,7 @@ Errors: 422 `pow_required` (fields missing), `pow_invalid` (wrong, already used,
 
 ## Redeploy for free while it is unclaimed
 
-Send a new version of the same app as often as you need (at most 20 times, error 429 `redeploy_limit`; the first 3 at any pace, then at least 60 seconds apart, else 429 `redeploy_too_soon` with a `Retry-After`; one at a time, else 429 `redeploy_busy`; not in the last 10 minutes of the window, else 409 `claim_expiringfree_builds_busy` with a `Retry-After`: wait and send it again. Pack and check the changed folder with step 3 of the skill first.
+Send a new version of the same app as often as you need (at most 20 times, error 429 `redeploy_limit`; the first 3 at any pace, then at least 60 seconds apart, else 429 `redeploy_too_soon` with a `Retry-After`; one at a time, else 429 `redeploy_busy`; not in the last 10 minutes of the window, else 409 `claim_expiring`: give the owner the claim link instead): same URL, same claim link, and the 60 minutes do not restart. An attempt counts when it starts, even if the upload then fails, and the upload may take 90 seconds and 25 MB. When V's builder is behind on free builds you get 503 `free_builds_busy` with a `Retry-After`: wait and send it again. Pack and check the changed folder with step 3 of the skill first.
 
 Always use the **newest** deployment id and status_url: the block below reads them from the state files and writes the new ones back. Every id of the app (the first deploy and each redeploy) works with the same token for status.
 

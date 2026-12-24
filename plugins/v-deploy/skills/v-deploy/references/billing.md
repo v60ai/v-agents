@@ -8,7 +8,7 @@ Part of the V skill: [start.md](start.md) (index of all capabilities).
 - Errors: `422 below_minimum_purchase`, `429 rate_limited`, `402 credits_required`, `409 starter_covered_by_balance`
 - Before this: Sign in once with step 1 of [start.md](start.md). The token file, the `base` check and the error format are the same as there.
 
-## Which plan to recommend
+## Which plan fits (only when the user asks, or a limit stops them)
 
 - Static website or a short prototype: **Free**. Say that Free is enough.
 - One app that needs more memory, a bigger database or nightly backups: **Starter**, $2 a month.
@@ -24,8 +24,6 @@ Do not guess: call `POST /v1/deploy/recommend-plan` (no sign-in; MCP tool `recom
 **New customers:** a new team also gets 100 welcome credits once, so $5 makes 600 and covers 3 months. Say "3 months" only to a new customer (`new_team_covers` in the recommendation); for any other team use its real balance.
 
 **Renewal:** Starter is paid from the balance each month (200 credits). If the balance is short, the owner is emailed and has 3 days (by default) to buy credits, then the team goes back to Free; nothing is deleted. To keep Starter, buy credits before the renewal date. Auto top-up buys when a deploy or add-on needs credits, not for the renewal itself.
-
-**When to raise it:** before a deploy whose needs exceed Free; after a plan-limit refusal or an out-of-memory failure; once after a successful deploy when the app has a database or is for a business. At most once per task, and drop it when the user says no. Skip it if the team already pays for a plan.
 
 **Who decides:** you recommend and may prepare the payment link; a person must say yes, and a person pays on Stripe's page. Your own agreement is not theirs. Tell them the first payment before they decide, respect their budget, keep Free on the table when it fits, and never claim urgency. After a yes: `POST /v1/billing/checkout` `{"plan":"starter"}` with the team owner's token (MCP `create_payment_link` `{"plan":"starter"}`; with no account yet, they claim the app and you sign in first), then send them the `message` of the answer and never open the url yourself.
 

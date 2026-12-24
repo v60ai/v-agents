@@ -6,7 +6,7 @@ Part of [Move a website to V](move.md). Also read [the custom domains guide](../
 
 With the `manage_domains` grant (ask for it at sign-in), add and check the name through the API:
 
-1. `POST /v1/projects/{id}/domains` with `{"name":"www.example.com"}`: 201 with `id`, `txt_name`, `txt_value`, `state` (`pending`) and `traffic` (`kind`: `apex`, `subdomain` or `unsure`; `record`: `CNAME` or `ALIAS`; `target`; `https`). Add each name you need (the bare domain and `www` are two names). Errors: , 422 `invalid_domain_name`, 409 `domain_already_added` or `domain_in_use`, 409 `domain_limit`.
+1. `POST /v1/projects/{id}/domains` with `{"name":"www.example.com"}`: 201 with `id`, `txt_name`, `txt_value`, `state` (`pending`) and `traffic` (`kind`: `apex`, `subdomain` or `unsure`; `record`: `CNAME` or `ALIAS`; `target`; `https`). Add each name you need (the bare domain and `www` are two names). Errors: 422 `invalid_domain_name`, 409 `domain_already_added` or `domain_in_use`, 409 `domain_limit`.
 2. Create the TXT record `txt_name` = `txt_value` in DNS (proof that the owner controls the name). Keep the existing TXT records.
 3. `POST /v1/domains/{id}/verify` (30 a hour per team). Read `state`: `proved` is the goal. `pending` after a 200 means DNS has not shown the record yet: wait a minute or more and ask again.
 4. Create the web record at the names in `traffic`: a `CNAME` from `www` (or any subdomain) to `traffic.target`; for the bare domain an `ALIAS`/`ANAME`/flattened CNAME to `traffic.target`. `unsure` (names like `shop.co.uk`): show both options and pick by the provider's capabilities. Never use an IP address.
@@ -23,7 +23,7 @@ With the `manage_domains` grant (ask for it at sign-in), add and check the name 
 - A CAA record, if any, must allow `letsencrypt.org`.
 - Do not change nameservers or move the registration unless the owner asks for it.
 
-## 4. Option B: the owner changes the records (click by click)
+## 3. The owner changes the records (click by click)
 
 Give the owner a short list of exact records: for each, Type, Host/Name, Value. Do the TXT first, then wait for `proved`, then the web record. Say which provider screen to open. After each step, tell them what to do next. The Host (Name) field usually wants only the part before the domain: for `_v-challenge.www.example.com` in the zone `example.com` type `_v-challenge.www`; for the bare domain type `@` (or leave it empty). Ask them to tell you when each record is saved. If the owner does not know where the DNS is managed, look it up: the nameservers of the domain (`dig NS example.com` or an online lookup) name the provider.
 

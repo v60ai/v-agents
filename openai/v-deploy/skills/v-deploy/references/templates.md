@@ -7,13 +7,13 @@ Part of the V skill: [start.md](start.md) (index of all capabilities).
 
 ## Fastest: a starter, five steps
 
-Starters are plain static files at `https://buildonv.com/starters/<name>/`: `landing` (product or service), `portfolio` (person), `link-in-bio` (profile links), `shop`. V serves a folder with `index.html` as a static site: no Dockerfile, no build.
+Starters are plain static files at `https://buildonv.com/starters/<name>/`: `landing` (product or service), `portfolio` (person), `link-in-bio` (profile links). V serves a folder with `index.html` as a static site: no Dockerfile, no build.
 
 1. Ask the owner what the site is for and which starter fits. Show them the text you will change.
 2. Fetch the files (no sign-in needed):
 
 ```bash
-s=landing   # s: landing, portfolio, link-in-bio or shop
+s=landing   # s: landing, portfolio, link-in-bio
 d=$(mktemp -d "${TMPDIR:-/tmp}/volo-site.XXXXXX") && cd "$d" && for f in index.html style.css; do curl -fsS "https://buildonv.com/starters/$s/$f" -o "$f" || break; done; ls; pwd   # work in this folder from now on
 ```
 

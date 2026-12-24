@@ -58,6 +58,11 @@ jobs:
         id: plugins
         continue-on-error: true
         run: node scripts/build-plugins.mjs
+      - name: Put the packages back if their build failed
+        if: steps.plugins.outcome != 'success'
+        run: |
+          git checkout -q HEAD -- plugins openai
+          git clean -fdq -- plugins openai
       - name: Commit what changed
         id: commit
         run: |

@@ -3,7 +3,7 @@
 Part of the V skill: [start.md](start.md) (index of all capabilities).
 
 - Use it to: put a ready-made site live fast (starters and free templates), or browse and buy a marketplace template for the owner
-- Grant: none to browse; `deploy` to deploy a starter, to buy a marketplace template and to deploy a purchase again (device token); reading purchases and downloading their source need only the token (no extra grant); the emailed-code build token (builds.md) for free templates. Selling a template needs a browser session, not a token
+- Grant: none to browse; `deploy` to deploy a starter, to buy a marketplace template and to deploy a purchase again (device token); reading purchases and downloading their source need only the token (no extra grant). Selling a template needs a browser session, not a token
 - Calls: `GET /v1/templates`, `GET /v1/templates/{id}`, `GET /v1/builds/templates`, `POST /v1/projects/{id}/builds/files/from-template`, `POST /v1/templates/{id}/buy`, `GET /v1/teams/{id}/purchases`, `GET /v1/teams/{id}/purchases/{purchase}`, `POST /v1/teams/{id}/purchases/{purchase}/deploy`, `GET /v1/teams/{id}/purchases/{purchase}/source`
 - Errors: JSON `{"error":{"code","message","fix","request_id"}}`; the ones that matter are listed per route below
 - Before this: for the starter flow sign in once with step 1 of [start.md](start.md) and create the project (step 2, then 2b to describe it)
@@ -27,10 +27,6 @@ d=$(mktemp -d "${TMPDIR:-/tmp}/volo-site.XXXXXX") && cd "$d" && for f in index.h
 No account at all: the same files, packed as in step 3 of deploy.md, go through [anonymous-deploy.md](anonymous-deploy.md) with no email: you get a claim link for the owner. The site is live for 60 minutes; it is deleted then unless claimed, but when the owner opens the claim link it is kept once until 24 hours after the deploy. You can send up to 20 free redeploys of changes while it is unclaimed. With the owner's email they get a claim email instead, which keeps its 60 minutes.
 
 Cost: a static deploy counts as a deploy: check `GET /v1/credits/pricing` and tell the owner before you spend anything (step 10, [billing.md](billing.md)).
-
-## Without a device login: the emailed code (free templates)
-
-The build flow in [builds.md](builds.md) needs only the owner's email and a six-digit code, shows a private preview and deploys after the owner's yes. Free templates: `GET /v1/builds/templates` (no token; today `clinic`, `coffee-shop`, `pharmacy`), loaded with `POST /v1/projects/{id}/builds/files/from-template` `{"slug":"coffee-shop"}`. To use a starter there, fetch it as above and send each file with `PUT /v1/projects/{id}/builds/file?path=index.html` (raw body, build token).
 
 ## Marketplace templates (paid, from other sellers)
 

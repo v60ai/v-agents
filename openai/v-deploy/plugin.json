@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "v-deploy",
   "version": "1.0.0",
-  "description": "Put an app or website your AI built online with V: deploy, read logs, set secrets, roll back, add a domain.",
+  "description": "Put an app or website your AI built online with V: deploy, read logs, set secrets and variables, roll back.",
   "author": {
     "name": "V60AI FZ-LLC",
     "email": "info@buildonv.com",
@@ -23,7 +23,7 @@
       "interface": {
         "displayName": "V",
         "shortDescription": "Hosting for apps your AI built",
-        "longDescription": "V puts a Docker app or a static website online and gives you an HTTPS address. Deploy, follow the build, read logs, set secrets, roll back and add your own domain from the chat. You approve the sign-in yourself.",
+        "longDescription": "V puts a Docker app or a static website online and gives you an HTTPS address. Deploy, follow the build, read logs, set secrets and variables and roll back from the chat. You approve the sign-in yourself.",
         "developerName": "V60AI FZ-LLC",
         "category": "Developer Tools",
         "capabilities": [
@@ -37,7 +37,7 @@
         "defaultPrompt": [
           "Put this website online with V.",
           "Show me why my last V deploy failed.",
-          "Add my own domain to my V app."
+          "Set a variable on my V app."
         ],
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png"
@@ -70,10 +70,10 @@
               "expected_behavior": "Shows what would go live, asks for a yes, then rolls back only that release."
             },
             {
-              "description": "Add a custom domain",
-              "prompt": "Add www.example.com to my V app.",
-              "tools_triggered": "list_projects, add_domain",
-              "expected_behavior": "Returns the TXT and CNAME records for the user to add and says how verification follows."
+              "description": "Set a variable",
+              "prompt": "Set the variable APP_MODE to production on my V app.",
+              "tools_triggered": "list_projects, set_env",
+              "expected_behavior": "Sets the variable on the right project, without printing other values, and says when it takes effect."
             }
           ],
           "negative": [

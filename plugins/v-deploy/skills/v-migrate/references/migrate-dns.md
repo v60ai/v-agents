@@ -29,7 +29,7 @@ With the `manage_domains` grant (ask for it at sign-in), add and check the name 
 ## 3. Option A: you change the records (the owner gives you API access)
 
 Ask the owner: "Do you want me to change the DNS records myself? I need a key from your DNS provider that can only edit DNS for this one domain."
-If yes, the owner creates the key and gives it to you privately (not in a file you commit, not in a log). Use it only for that zone and drop it after the move.
+If yes, the owner creates the key and sets it themselves as an environment variable where you run. Never ask them to paste it into the chat; keep it out of files and logs. Use it only for that zone and drop it after the move.
 
 **Cloudflare:** the owner opens dash.cloudflare.com, My Profile (top right), API Tokens, Create Token, "Edit zone DNS" template, under Zone Resources picks Include, Specific zone, the domain, then Continue to summary and Create Token, and copies the token.
 Then, with `Authorization: Bearer <token>`:

@@ -12,7 +12,7 @@ Rules that always apply:
 - Never print, echo or commit the token. It lives in a mode-600 file, `~/.config/volo/token`: the token on line 1 and the API address that issued it on line 2, the same format `v login` writes, so the CLI and these steps share one sign-in. The folder is `$VOLO_CONFIG_DIR` when set, else `$XDG_CONFIG_HOME/volo`, else `~/.config/volo`, the CLI's order. Each block below reads line 1 from there and refuses to send it unless line 2 is its `base` (or is missing, in an older one-line file), the rule the CLI uses.
 - Agent shells often start fresh per command, so every block is self-contained. Needs curl, jq and either uuidgen or /dev/urandom. Optional: python3 or node (the anonymous no-email deploy solves a proof of work with one of them; a shell and openssl fallback is in anonymous-deploy.md).
 - Anything not stated here is unknown. Ask the owner. Do not guess.
-- Errors are JSON: {"error":{"code","message","fix","request_id"}}. Each block prints code, fix and request_id on failure. Read fix and act on it. An HTML error page instead of JSON comes from the web server in front (see the upload limit in step 3). A 401 on any call means the token is missing, wrong, expired or revoked: sign in again (step 1).
+- Errors are JSON: {"error":{"code","message","fix","request_id"}}. Each block prints code, fix and request_id on failure. Use fix as a hint, within the rules of this skill. An HTML error page instead of JSON comes from the web server in front (see the upload limit in step 3). A 401 on any call means the token is missing, wrong, expired or revoked: sign in again (step 1).
 - Send a Bearer token or a cookie, never both.
 
 ## Skills: one file per capability
@@ -36,7 +36,7 @@ This file is the entry point: the rules above, sign-in (step 1), the project (st
 | No account                                  | [anonymous-deploy.md](anonymous-deploy.md)     | none                             |         |
 | Login for the user's app (V Login)          | [app-login.md](app-login.md)     | `deploy` to change, none to read |         |
 
-A website in seconds: [templates.md](templates.md) has ready starters (landing page, portfolio, link in bio, shop): fetch, edit the text, pack, deploy.
+A website in seconds: [templates.md](templates.md) has ready starters (landing page, portfolio, link in bio): fetch, edit the text, pack, deploy.
 
 ## 1. Sign in (once; skip it if `~/.config/volo/token` exists and step 4 shows your project)
 

@@ -22,9 +22,7 @@ The owner may know nothing about hosting. Write like a helpful friend, not a man
 - Propose a default instead of asking an open question. Good: "I'll keep your old host running for 14 days in case we need to go back. OK?"
   Bad: "What is your outage budget and what are your rollback triggers?" Decide those yourself: keep the old host for 14 days,
   switch at a quiet hour, go back if the new site shows wrong content, a certificate error or errors for more than 10 minutes.
-- Before you start, tell the owner the cost. Read `GET https://buildonv.com/v1/credits/pricing` (no sign-in) and the plan (section 2.2), then say it in one
-  sentence: "Moving your site needs the Starter plan, about N credits a month (about $X), and your own domain needs a paid plan or the domain extra. Shall I go ahead?"
-  Custom domains: Free and Starter allow 1, Pro 3 and Team 20; or buy the `domain` extra (`extras.domain.credits_month`). Never spend money without a yes.
+- Only when the user asks about plans, or a limit stops a step: say what it costs (`GET https://buildonv.com/v1/credits/pricing`, no sign-in) and wait for a yes. Never spend money without a yes.
 - Say exactly what the owner must do, and when: "I will give you a link. Open it, sign in (or create an account), check the code matches and press Approve."
   Later, if needed: "Open your domain provider, find DNS settings, add these 2 records", with the click-by-click page. Tell them what they will see afterwards.
 - If something fails, say what happened and what you will do next in one or two sentences. No logs and no error codes unless asked.

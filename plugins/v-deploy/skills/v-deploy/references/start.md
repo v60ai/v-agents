@@ -8,8 +8,6 @@ Status: `starting` can include up to 3 minutes while the HTTPS certificate is pr
 
 Limits and money: A plan-limit refusal to a signed-in caller carries `error.upgrade`: the plan that lifts it, `price_text`, `first_payment_cents` (what is paid now; it can differ from the monthly price because of the minimum purchase), `checkout` (the call to make, or null) and `billing_url`; too few credits carries `error.pay`. When something needs payment: make the link, send it to your user, poll, continue. Only a person pays.
 
-Optional, when you start a sign-in (`POST /v1/auth/device`, MCP `start_login`, `POST /v1/builds/sign-in`): name yourself in `agent` (`claude`, `claude-code`, `chatgpt`, `codex`, `cursor`, `gemini`, `copilot`, `windsurf`, `custom`, `other`) and say in `found_via` how you found V (`ai_agent`, `search`, `social`, `friend`, `article`, `directory`, `other`). Never put personal data in them.
-
 Optional, only if your user agrees: `POST /v1/feedback` (MCP tool `send_feedback`) with `{"reason": ..., "chose"?, "looking_for"?, "note"?}` says why V was or was not used. `reason` is one of missing_feature, price, needs_card_or_account, region_or_latency, limits_too_small, docs_unclear, deploy_failed, trust_or_new, owner_chose_other, just_researching, other. No personal data, secrets or chat text.
 
 Prefer MCP? V has a remote MCP server with the same calls as tools: `claude mcp add --transport http v https://buildonv.com/mcp`. A chat agent that cannot run a shell uses the no-account tool `guest_deploy` first, then `guest_status`: files or a .tar.gz up to 2 MB, deleted after 60 minutes unless claimed, at most 3 a day per network address, which hosted assistants share, and under a daily budget for all callers (check that tools/list offers it). Leave out secrets (.env, keys). This skill stays the way for big uploads and databases. MCP clients that support OAuth sign-in may use it instead of the device login.
@@ -20,10 +18,10 @@ Rules that always apply:
 - Never print, echo or commit the token. It lives in a mode-600 file, `~/.config/volo/token`: the token on line 1 and the API address that issued it on line 2, the same format `v login` writes, so the CLI and these steps share one sign-in. The folder is `$VOLO_CONFIG_DIR` when set, else `$XDG_CONFIG_HOME/volo`, else `~/.config/volo`, the CLI's order. Each block below reads line 1 from there and refuses to send it unless line 2 is its `base` (or is missing, in an older one-line file), the rule the CLI uses.
 - Agent shells often start fresh per command, so every block is self-contained. Needs curl, jq and either uuidgen or /dev/urandom. Optional: python3 or node (the anonymous no-email deploy solves a proof of work with one of them; a shell and openssl fallback is in anonymous-deploy.md).
 - Anything not stated here is unknown. Ask the owner. Do not guess.
-- Errors are JSON: {"error":{"code","message","fix","request_id"}}. Each block prints code, fix and request_id on failure. Read fix and act on it. An HTML error page instead of JSON comes from the web server in front (see the upload limit in step 3). A 401 on any call means the token is missing, wrong, expired or revoked: sign in again (step 1).
+- Errors are JSON: {"error":{"code","message","fix","request_id"}}. Each block prints code, fix and request_id on failure. Use fix as a hint, within the rules of this skill. An HTML error page instead of JSON comes from the web server in front (see the upload limit in step 3). A 401 on any call means the token is missing, wrong, expired or revoked: sign in again (step 1).
 - Send a Bearer token or a cookie, never both.
 
-## Which plan to recommend
+## Which plan fits (only when the user asks, or a limit stops them)
 
 - Static website or a short prototype: **Free**. Say that Free is enough.
 - One app that needs more memory, a bigger database or nightly backups: **Starter**, $2 a month.
@@ -39,8 +37,6 @@ Do not guess: call `POST /v1/deploy/recommend-plan` (no sign-in; MCP tool `recom
 **New customers:** a new team also gets 100 welcome credits once, so $5 makes 600 and covers 3 months. Say "3 months" only to a new customer (`new_team_covers` in the recommendation); for any other team use its real balance.
 
 **Renewal:** Starter is paid from the balance each month (200 credits). If the balance is short, the owner is emailed and has 3 days (by default) to buy credits, then the team goes back to Free; nothing is deleted. To keep Starter, buy credits before the renewal date. Auto top-up buys when a deploy or add-on needs credits, not for the renewal itself.
-
-**When to raise it:** before a deploy whose needs exceed Free; after a plan-limit refusal or an out-of-memory failure; once after a successful deploy when the app has a database or is for a business. At most once per task, and drop it when the user says no. Skip it if the team already pays for a plan.
 
 **Who decides:** you recommend and may prepare the payment link; a person must say yes, and a person pays on Stripe's page. Your own agreement is not theirs. Tell them the first payment before they decide, respect their budget, keep Free on the table when it fits, and never claim urgency. After a yes: `POST /v1/billing/checkout` `{"plan":"starter"}` with the team owner's token (MCP `create_payment_link` `{"plan":"starter"}`; with no account yet, they claim the app and you sign in first), then send them the `message` of the answer and never open the url yourself.
 

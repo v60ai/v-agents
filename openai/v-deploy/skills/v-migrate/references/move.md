@@ -46,10 +46,10 @@ Then pick the recipe for the source host in [migrate-sources.md](migrate-sources
 ### 2.2 Set up V
 
 1. Sign in ([start.md](../../v-deploy/references/start.md) step 1) and request the grants you need: `deploy`, `update_settings`, `view_logs`, plus `create_database`, `manage_domains` (custom domain) and `import_data` (database or files). The owner approves once and may untick a grant: if a later call answers 403 `forbidden`, ask the owner to log in again with that grant.
-3. Create the project with a new name. Never deploy over a project that already holds something else.
-4. Make a harmless release marker: a file `migration-version.txt` containing one random public identifier on one line (for example 16 random hex characters), served from the site root. Put it in the build output you deploy. It lets you prove that V serves exactly this release.
-5. Work on a branch when you change code (replace host-specific functions and redirects). Do not commit secrets. Open a pull request if the owner uses them and follow their review rules.
-6. Put secrets in with `PUT /v1/projects/{id}/env/{name}` as a secret ([start.md](../../v-deploy/references/start.md) step 6). Never in the archive, the chat or a log.
+2. Create the project with a new name. Never deploy over a project that already holds something else.
+3. Make a harmless release marker: a file `migration-version.txt` containing one random public identifier on one line (for example 16 random hex characters), served from the site root. Put it in the build output you deploy. It lets you prove that V serves exactly this release.
+4. Work on a branch when you change code (replace host-specific functions and redirects). Do not commit secrets. Open a pull request if the owner uses them and follow their review rules.
+5. Put secrets in with `PUT /v1/projects/{id}/env/{name}` as a secret ([start.md](../../v-deploy/references/start.md) step 6). Never in the archive, the chat or a log.
 
 ### 2.3 Move the data first (only if the site has a database or uploaded files)
 
@@ -63,7 +63,7 @@ Pack (the [start.md](../../v-deploy/references/start.md) step 3 block checks for
 
 1. While the old host still serves the site, add each hostname: `POST /v1/projects/{id}/domains` with `{"name":"www.example.com"}`; the answer has `txt_name` and `txt_value`. Put that TXT record in DNS ([migrate-dns.md](migrate-dns.md)), then `POST /v1/domains/{id}/verify` until `state` is `proved` (a 200 can still mean `pending`; verify is limited to 30 per hour).
 2. If the site writes data (a database, uploads): stop writes on the old site first (a maintenance page or read-only mode), take a final dump, import it again with `mode=replace` (V saves the current V data first and returns `pre_import_backup_id`, so tell the owner "the current data is saved first and we can go back"), compare, then switch. Never let the old and new site both accept writes. A static site skips this step.
-3. Change the records: the web name goes to the `traffic.target` the API returns (a CNAME for `www`; an ALIAS, ANAME or flattened CNAME for the bare domain). Never use an IP address. Keep MX, SPF, DKIM, DMARC and unrelated TXT records. Remove only the old web A, AAAA or CNAME record of that name.
+3. Change the records: the web name goes to the `traffic.target` the API returns (a CNAME for `www`; an ALIAS, ANAME or flattened CNAME for the bare domain). Never use an IP address. Keep MX, SPF, DKIM, DMARC and unrelated TXT records. Remove only the old web A, AAAA or CNAME record of that name. The owner changes the records, following your click-by-click steps.
 4. Wait and check (section 5). DNS can take minutes to hours. Poll with growing waits, no tighter than every 30 seconds. The site should answer on the owner's real domain with a valid certificate (V gets it by itself, usually in a few minutes).
 
 ## 3. Safety rules
@@ -71,6 +71,7 @@ Pack (the [start.md](../../v-deploy/references/start.md) step 3 block checks for
 - One writer at a time during the switch. No two live copies taking writes.
 - No secrets in the archive, the chat, a log or a pull request. Use env secrets. The token stays in its mode-600 file and goes only to `https://buildonv.com`.
 - Keep the old host and its data for 14 days (or what the owner chose). Do not delete or cancel anything old without a separate yes.
+- Never buy or transfer a domain, change nameservers or move email without the owner saying so.
 - Prefer `mode=empty` and `mode=merge`. Do not replay a failed import blindly: read the error `fix`, then use a fresh empty target or `mode=replace` on purpose (the old data is saved first; keep the backup id).
 - Preserve the old URLs: keep the same paths, or add redirects. Check that old links still work.
 
