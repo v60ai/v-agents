@@ -368,12 +368,12 @@ async function main() {
   const claude = skills("claude", domains);
   check(claude, "claude");
 
-  // Claude version: raised when the skills, the MCP server entry or the README change
+  // Claude version: raised when the skills, an MCP server entry or the README change
   const manifests = [`${claudeDir}/.claude-plugin/plugin.json`, `${claudeDir}/plugin.json`];
   const inSkills = new Map([...claude].map(([f, t]) => [f.slice("skills/".length), t]));
   // kept outside the plugin: the directory accepts only documents, data and images inside it
   const hashFile = "plugin-src/claude/.inputs.sha256";
-  const hash = createHash("sha256").update(src(`${claudeDir}/.mcp.json`)).update("\0").update(src(`${claudeDir}/README.md`)).digest("hex") + "\n";
+  const hash = createHash("sha256").update(src(`${claudeDir}/.mcp.json`)).update("\0").update(src(`${claudeDir}/README.md`)).update("\0").update(src(`${claudeDir}/mcp.json`)).digest("hex") + "\n";
   const current = JSON.parse(src(manifests[0])).version;
   let next = version("0.3.0", current, `${claudeDir}/skills`, inSkills);
   if (next === current && existsSync(join(ROOT, hashFile)) && src(hashFile) !== hash)

@@ -3,20 +3,7 @@
   "mcpServers": {
     "v": {
       "type": "streamable-http",
-      "url": "https://buildonv.com/mcp",
-      "extensions": {
-        "com.openai": {
-          "auth": {
-            "type": "mixed",
-            "authorizationUrl": "https://buildonv.com/oauth/authorize",
-            "tokenUrl": "https://buildonv.com/v1/oauth/token",
-            "registrationUrl": "https://buildonv.com/v1/oauth/register",
-            "client": {
-              "mode": "dcr"
-            }
-          }
-        }
-      }
+      "url": "https://buildonv.com/mcp"
     }
   }
 }
