@@ -1,0 +1,121 @@
+# Keeps this repo and the npm package `buildonv` equal to what buildonv.com serves.
+# sync: refresh the skills and the CLI (sync.sh) and commit what changed.
+# publish: put a CLI version on npm that is not there yet. npm trusts this file in this repo
+#   (trusted publishing), so there is no npm token or password anywhere. It runs only while the
+#   repository variable NPM_PUBLISH is "on".
+# check: install the new version from npm like a stranger would.
+name: publish
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Refresh from buildonv.com
+        run: |
+          old=$(node -p 'require("./cli/package.json").version')
+          bash sync.sh
+          node -e '
+          const p = require("./cli/package.json"), old = process.argv[1].split(".").map(Number);
+          const now = p.version.split(".").map(Number);
+          const bad = (m) => { console.error(m); process.exit(1); };
+          if (p.name !== "buildonv" || !/^\d+\.\d+\.\d+$/.test(p.version)) bad("unexpected name or version");
+          if (p.scripts || p.dependencies || p.optionalDependencies) bad("the CLI has no scripts and no dependencies");
+          const diff = now.map((n, i) => n - old[i]).find((d) => d !== 0) ?? 0;
+          if (diff < 0) bad("the version went down");
+          ' "$old"
+          new=$(node -p 'require("./cli/package.json").version')
+          if [ "$old" = "$new" ] && [ -n "$(git status --porcelain cli)" ]; then
+            echo "::error::the CLI changed but its version did not"
+            exit 1
+          fi
+          node cli/bin.mjs --help > /dev/null
+      - name: Commit what changed
+        id: commit
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add cli plugins
+            git commit -m "chore: sync skills and CLI from buildonv.com"
+            git push
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: sync
+    if: vars.NPM_PUBLISH == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing
+    outputs:
+      version: ${{ steps.npm.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.sync.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Publish a version npm does not have
+        id: npm
+        working-directory: cli
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          code=$(curl -sS -m 30 --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/buildonv/$v")
+          case "$code" in
+            200) echo "buildonv $v is already on npm" ;;
+            404)
+              npm publish --access public --ignore-scripts
+              echo "version=$v" >> "$GITHUB_OUTPUT"
+              ;;
+            *) echo "::error::npm answered $code"; exit 1 ;;
+          esac
+
+  check:
+    needs: publish
+    if: needs.publish.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Run the new version from npm
+        env:
+          V: ${{ needs.publish.outputs.version }}
+        run: |
+          for _ in $(seq 1 30); do
+            if npx --yes --prefer-online "buildonv@$V" --help; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::buildonv $V cannot be installed from npm"
+          exit 1
