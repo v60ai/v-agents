@@ -43,7 +43,7 @@ In both cases, **remove any other A, AAAA or CNAME record on that name**, for ex
 
 Once the name points at V and is verified, V requests a free Let's Encrypt certificate, usually within a few minutes. There is nothing to upload. Check by opening `https://<your name>`.
 
-The domains page says whether HTTPS for custom domains is switched on, and whether V routes the name to your app. The name goes live only after your project has been deployed.
+Until the certificate is ready, `http://<your name>` shows a short "This site is almost ready" page. The domains page says how far the certificate is and, if something is wrong, which DNS record to add or delete. V does not check the DNS of a ready name again, so keep its record in place. The name goes live only after your project has been deployed.
 
 ## Troubleshooting
 
