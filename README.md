@@ -3,6 +3,13 @@
 [V](https://buildonv.com) gives a website or Docker app made with an AI agent a live HTTPS address. This
 repository holds the public pieces that agents install.
 
+## Start here: any agent, no install, no account
+
+Tell your agent: `build on V: https://buildonv.com/skill.md`. It puts the app online right away and gives you two links: the
+live app, and one to keep it. Nothing to install and no sign-in first.
+
+The plugins below are for people who already have a V account: they ask you to sign in before anything goes online.
+
 ## Install
 
 **Claude Code**
@@ -27,9 +34,7 @@ codex mcp add v --url https://buildonv.com/mcp  # or only the MCP server
 { "mcpServers": { "v": { "url": "https://buildonv.com/mcp" } } }
 ```
 
-**Any agent, no install:** say `build on V: https://buildonv.com/skill.md`
-
-## Deploy without an account
+## The same from a terminal
 
 In the app folder, with Node 20 or newer:
 
@@ -37,7 +42,8 @@ In the app folder, with Node 20 or newer:
 npx --yes buildonv deploy .
 ```
 
-It prints a claim link. The app is deleted after 60 minutes unless a person claims it.
+It prints a claim link. Run it again to update the same app, as often as you like. The app is deleted after 60 minutes
+unless a person claims it; opening the link once keeps it for 24 hours.
 
 ## What is here
 
