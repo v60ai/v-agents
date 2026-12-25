@@ -7,14 +7,14 @@ import { sourceRoot } from "./walk.mjs";
 
 /** The refusal the real run would give from what is on this machine, or null. */
 async function refusal(opts, packed, { api, state }) {
-  if (opts.command === "deploy" && !opts.new) {
-    const earlier = await state.find({ api, dir: packed.root });
-    if (earlier && Date.parse(earlier.expires_at) > Date.now()) {
-      return new CliError("conflict", "already_deployed", "this folder already has an app");
-    }
-  }
   if (opts.command === "redeploy" && !(await state.find({ api, dir: packed.root, id: opts.id }))) {
     return new CliError("not_found", "no_saved_app", "no saved app for this folder");
+  }
+  if (opts.command === "deploy" && !opts.new) {
+    const saved = await state.find({ api, dir: packed.root });
+    if (saved?.claimed) {
+      return new CliError("conflict", "app_claimed", "This app is in your account now.");
+    }
   }
   try {
     refuseListed(packed);
@@ -34,10 +34,22 @@ export async function dryRun(opts, { api, state }) {
   const packed = await pack(opts.dir, opts.include);
   const files = packed.entries.filter((e) => !e.isDir).map((e) => e.rel);
   cleanup();
-  const would =
-    opts.command === "deploy"
-      ? [...(opts.email ? [] : [`GET ${api}/v1/deploy/challenge`]), `POST ${api}/v1/deploy`]
-      : [`POST ${api}/v1/deployments/<saved id> (the saved app of this folder)`];
+  // A deploy of a folder that already has an app updates it; past its saved time the server is
+  // asked whether the app is still there, which a dry run does not do.
+  const earlier = opts.new ? undefined : await state.find({ api, dir: packed.root });
+  const create = [
+    ...(opts.email ? [] : [`GET ${api}/v1/deploy/challenge`]),
+    `POST ${api}/v1/deploy`,
+  ];
+  const update = `POST ${api}/v1/deployments/<saved id> (the saved app of this folder)`;
+  let would = [update];
+  if (opts.command === "deploy" && !earlier) would = create;
+  else if (opts.command === "deploy" && !(Date.parse(earlier.expires_at) > Date.now())) {
+    would = [
+      `GET ${api}/v1/deployments/${earlier.deployment_id}`,
+      `${update} if it is still unclaimed, else a new app`,
+    ];
+  }
   const name = opts.name ?? basename(packed.root);
   const data = {
     dry_run: true,

@@ -10,6 +10,10 @@ import { LIMITS } from "./walk.mjs";
 
 const TRIES = 4;
 const WAIT_CAP = 60;
+// Refusals that only mean "later" (an earlier version still building, a busy builder): waited out
+// without a word, for about five minutes.
+const LATER = ["redeploy_too_soon", "redeploy_busy", "free_builds_busy"];
+const LATER_MS = 5 * 60_000;
 const UPLOAD = 5 * 60_000;
 // Refusals that come before anything is stored or queued.
 const NOTHING_DONE = [
@@ -45,15 +49,19 @@ export function client(api, { env = process.env, note = () => {} } = {}) {
   const base = { "user-agent": userAgent(env), accept: "application/json" };
   const call = (path, opts = {}) =>
     send(`${api}${path}`, { ...opts, headers: { ...base, ...opts.headers } });
-  const giveUp = (tries, failure) => tries >= TRIES || (failure.retryAfter ?? 0) > WAIT_CAP;
+  // `since` is when the call began: "later" is bounded by time, other trouble by tries.
+  const giveUp = (tries, failure, since) =>
+    (LATER.includes(failure.code) ? Date.now() - since >= LATER_MS : tries >= TRIES) ||
+    (failure.retryAfter ?? 0) > WAIT_CAP;
   const pause = async (tries, failure) => {
     const seconds = failure.retryAfter ?? 2 * tries;
-    note(`${failure.message}; trying again in ${seconds} s...`);
+    if (!LATER.includes(failure.code)) note(`${failure.message}; trying again in ${seconds} s...`);
     await sleep(seconds * 1000);
   };
 
   /** A read: safe to repeat after any network error, 429 or 5xx. */
   async function get(path, headers) {
+    const since = Date.now();
     for (let tries = 1; ; tries++) {
       let failure;
       try {
@@ -64,7 +72,7 @@ export function client(api, { env = process.env, note = () => {} } = {}) {
         failure = e;
       }
       const again = ["network", "rate_limited", "unavailable"].includes(failure.kind);
-      if (!again || giveUp(tries, failure)) throw failure;
+      if (!again || giveUp(tries, failure, since)) throw failure;
       await pause(tries, failure);
     }
   }
@@ -98,7 +106,6 @@ export function client(api, { env = process.env, note = () => {} } = {}) {
         "wait an hour, or deploy with --email <the owner's address>",
       );
     }
-    note(`solving the proof of work (difficulty ${bits}, this can take a few minutes)...`);
     return [
       ["pow_challenge", challenge],
       ["pow_solution", await solve(challenge, bits)],
@@ -113,6 +120,7 @@ export function client(api, { env = process.env, note = () => {} } = {}) {
         `the upload was sent but no usable answer came back (${why}), so the app may or may not exist`,
         "do not deploy again at once: wait a few minutes; an unclaimed app is deleted after 60 minutes",
       );
+    const since = Date.now();
     for (let tries = 1; ; tries++) {
       const auth = email ? [["email", email]] : await proof();
       const body = form([...auth, ["name", name]], archive, size);
@@ -139,7 +147,7 @@ export function client(api, { env = process.env, note = () => {} } = {}) {
           throw [500, 502, 504].includes(reply.status) ? lost(`HTTP ${reply.status}`) : failure;
         }
       }
-      if (giveUp(tries, failure)) throw failure;
+      if (giveUp(tries, failure, since)) throw failure;
       await pause(tries, failure);
     }
   }
@@ -148,7 +156,9 @@ export function client(api, { env = process.env, note = () => {} } = {}) {
   async function redeploy({ id, token, archive, size, key }) {
     const headers = { authorization: `Bearer ${token}`, "idempotency-key": key };
     const path = `/v1/deployments/${encodeURIComponent(id)}`;
-    for (let tries = 1; ; tries++) {
+    const since = Date.now();
+    let others = 0;
+    for (;;) {
       let failure;
       try {
         const body = form([], archive, size);
@@ -163,8 +173,10 @@ export function client(api, { env = process.env, note = () => {} } = {}) {
         if (e.kind !== "network" && !REDEPLOY_WAIT.includes(e.code)) throw e;
         failure = e;
       }
-      if (giveUp(tries, failure)) throw failure;
-      await pause(tries, failure);
+      // Waits for an earlier build do not use up the tries a lost network gets.
+      if (!LATER.includes(failure.code)) others += 1;
+      if (giveUp(others, failure, since)) throw failure;
+      await pause(Math.max(others, 1), failure);
     }
   }
 

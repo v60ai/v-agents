@@ -35,15 +35,18 @@ export function deploymentFailed(status) {
     `the deployment is ${clean(status.state, 20)}${detail ? ` (${clean(detail, 1500)})` : ""}`,
     status.cause === "platform"
       ? "this looks like V's fault: try again in a few minutes"
-      : "read the message and fix the app",
+      : status.fix
+        ? clean(status.fix, 500)
+        : "read the message and fix the app",
   );
 }
 
-export async function waitLive({ client, api, id, token, url, timeout, note }) {
+export async function waitLive({ client, api, id, token, url, timeout }) {
   let deadline = Date.now() + timeout * 1000;
   let seen = "";
   let live = false;
   let why = "";
+  let claimed = false;
   for (;;) {
     if (!live) {
       let status;
@@ -54,20 +57,19 @@ export async function waitLive({ client, api, id, token, url, timeout, note }) {
         if (!["network", "unavailable", "rate_limited"].includes(e.kind)) throw e;
         why = e.message;
       }
-      if (status && status.state !== seen) {
+      if (status) {
         seen = String(status.state);
-        note(`state: ${clean(seen, 20)}`);
+        claimed = status.claimed === true;
       }
       if (DEAD.includes(status?.state)) throw deploymentFailed(status);
       if (status?.state === "live") {
         live = true;
         deadline = Math.max(deadline, Date.now() + HTTPS_GRACE_MS);
-        note("checking HTTPS...");
       }
     }
     if (live) {
       const check = await checkHttps(url, api);
-      if (check.https_verified) return { state: "live", ...check };
+      if (check.https_verified) return { state: "live", claimed, ...check };
       why = check.why;
     }
     if (Date.now() >= deadline) break;

@@ -9,7 +9,7 @@ Usage: nothing is installed, so write this before each command:
   ${RUN}
 
   deploy   [folder] [--name my-app] [--email owner@example.com] [--new]
-  redeploy [folder] [--id dep_...]
+  redeploy [folder] [--id dep_...]        (deploy does the same in a folder deployed before)
   status   [folder] [--id dep_...] [--wait]
 
 The folder (default: this one) needs a Dockerfile that EXPOSEs one port and listens on it (V does
@@ -17,13 +17,13 @@ not set PORT), a Compose file, volo.toml, a project file (package.json, requirem
 ...) or an index.html.
 
 A new app is unclaimed and is DELETED 60 minutes after the deploy unless its owner claims it.
-Without --email you get a claim link: it is shown once, give it to the owner, never open it.
+Without --email you get a claim link: give it to the owner, never open it.
 With --email V mails the owner; only use an address the owner gave you.
 
 Options:
   --name <name>     app name (default: the folder name)
   --email <email>   the owner's address instead of a claim link
-  --new             make a second app although this folder already has a live one
+  --new             make a second app instead of updating this folder's app
   --id <id>         the deployment to redeploy or check (default: the folder's last one)
   --include <path>  send a file left out by default or named by .gitignore (repeatable)
   --no-wait         return once the upload is accepted

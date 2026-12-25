@@ -17,6 +17,32 @@ const noApp = () =>
     "run it in the folder you deployed, pass --id, or deploy first",
   );
 
+const BUILDING = "Putting it online, about a minute.";
+
+/** The words for the person, the same as in skill.md: the address, and the claim link while unclaimed. */
+function said(app, { state, claimed, expires_at = app.expires_at, claim_code }) {
+  const lines = [state === "live" ? `Your app is live: ${clean(app.url)}` : BUILDING];
+  if (claimed || !(app.claim_url || claim_code)) return lines;
+  const left = Math.max(1, Math.floor((Date.parse(expires_at) - Date.now()) / 60000)) || 1;
+  lines.push(
+    app.claim_url
+      ? `To keep it, open this link and sign in within ${left} minutes: ${clean(app.claim_url)}`
+      : `To keep it, open the email from V and sign in within ${left} minutes (code ${clean(claim_code)}).`,
+  );
+  return lines;
+}
+
+const inAccount = () =>
+  new CliError(
+    "conflict",
+    "app_claimed",
+    "This app is in your account now, so sign in to deploy it.",
+    "sign in as https://buildonv.com/skills/sign-in.md says, or use --new for a separate app",
+  );
+
+/** Remembered, since the server stops answering the app token some days after the claim. */
+const keepClaimed = (state, app) => state.save({ ...app, claimed: true }).catch(() => {});
+
 const SKIPPED_MAX = 50;
 
 /** Says what is left out. With --json it goes into the result and into the error (`pending`). */
@@ -59,7 +85,6 @@ async function finish(app, opts, ctx) {
       token: app.token,
       url: app.url,
       timeout: opts.timeout,
-      note: ctx.note,
     });
   } catch (e) {
     if (e.kind === "deploy_failed") {
@@ -74,19 +99,28 @@ export async function deploy(opts, ctx) {
   const root = await sourceRoot(opts.dir);
   await state.check();
   const earlier = await state.find({ api, dir: root });
-  if (earlier && !opts.new && Date.parse(earlier.expires_at) > Date.now()) {
-    ctx.pending.url = earlier.url;
-    throw new CliError(
-      "conflict",
-      "already_deployed",
-      `this folder already has an app: ${earlier.url}`,
-      `use \`${RUN} redeploy\` to update it, or \`${RUN} deploy --new\` for a second app`,
-    );
+  // The same folder is the same app: a new app would use up the address's limit on new apps.
+  if (earlier && !opts.new) {
+    if (earlier.claimed) throw inAccount();
+    if (Date.parse(earlier.expires_at) > Date.now()) return redeploy(opts, ctx);
+    // The saved time is over: the server says whether it was claimed, extended or deleted.
+    const got = await client.status(earlier.deployment_id, earlier.token).catch((e) => {
+      if (e.code !== "not_found") throw e;
+    });
+    if (got?.claimed) {
+      await keepClaimed(state, earlier);
+      throw inAccount();
+    }
+    // Opening the claim link moves the time: still alive, so it is the same app.
+    if (Date.parse(got?.expires_at) > Date.now()) {
+      await state.save({ ...earlier, expires_at: got.expires_at });
+      return redeploy(opts, ctx);
+    }
   }
   const limits = await client.limits();
   const packed = await packNoting(root, opts.include, limits, ctx);
   refuseListed(packed);
-  note(`uploading ${packed.entries.length} entries, ${packed.size} bytes...`);
+  note(BUILDING);
   const made = await client.deploy({
     archive: packed.archive,
     size: packed.size,
@@ -118,24 +152,10 @@ export async function deploy(opts, ctx) {
     ctx.pending.warning = `${e.message}: redeploy and status will not work for this app`;
     note(ctx.pending.warning);
   }
-  // A person reads the link as soon as it exists: a killed wait must not lose it.
-  if (!ctx.json && made.claim_url) {
-    ctx.print(`claim link (secret, shown once, for the owner only): ${clean(made.claim_url)}`);
-    ctx.print(`expires: ${clean(made.expires_at)} (${TTL_NOTE})`);
-    delete ctx.pending.claim_url;
-  }
   const result = await finish(app, opts, ctx);
   const next = typeof made.next === "string" ? clean(made.next, 600) : TTL_NOTE;
   const data = { ...ctx.pending, ...result, project_id: made.project_id, next };
-  const lines = [
-    result.state === "live"
-      ? `live: ${clean(made.url)} (HTTPS verified)`
-      : `accepted, not live yet: ${clean(made.url)} (run \`${RUN} status --wait\`)`,
-    ...(made.claim_code ? [`claim code in the owner's email: ${clean(made.claim_code)}`] : []),
-    ...(made.claim_url ? [] : [`expires: ${clean(made.expires_at)} (${TTL_NOTE})`]),
-    `next: ${next}`,
-  ];
-  return { data, lines };
+  return { data, lines: said(app, { ...result, claim_code: made.claim_code }) };
 }
 
 export async function redeploy(opts, ctx) {
@@ -144,18 +164,27 @@ export async function redeploy(opts, ctx) {
   await state.check();
   const saved = await state.find({ api, dir: root, id: opts.id });
   if (!saved) throw noApp();
+  // In the error too: a refusal or a failed build must not lose the link.
+  if (saved.claim_url) ctx.pending.claim_url = saved.claim_url;
   const limits = await client.limits();
   const redeployLimits = { ...limits, packed: limits.redeploy };
   const packed = await packNoting(root, opts.include, redeployLimits, ctx);
   refuseListed(packed);
-  note(`uploading ${packed.entries.length} entries, ${packed.size} bytes...`);
-  const made = await client.redeploy({
-    id: saved.deployment_id,
-    token: saved.token,
-    archive: packed.archive,
-    size: packed.size,
-    key: randomUUID(),
-  });
+  note(BUILDING);
+  const made = await client
+    .redeploy({
+      id: saved.deployment_id,
+      token: saved.token,
+      archive: packed.archive,
+      size: packed.size,
+      key: randomUUID(),
+    })
+    .catch(async (e) => {
+      if (e.code !== "app_claimed") throw e;
+      await keepClaimed(state, saved);
+      delete ctx.pending.claim_url; // used up
+      throw inAccount();
+    });
   cleanup();
   const app = {
     ...saved,
@@ -174,14 +203,8 @@ export async function redeploy(opts, ctx) {
   });
   const result = await finish(app, opts, ctx);
   const data = { ...ctx.pending, ...result, redeploys_left: made.redeploys_left };
-  const lines = [
-    result.state === "live"
-      ? `redeployed, live: ${clean(app.url)} (HTTPS verified)`
-      : `redeploy accepted, not live yet: ${clean(app.url)} (run \`${RUN} status --wait\`)`,
-    `free redeploys left: ${Number(made.redeploys_left) || 0}`,
-    `expires: ${clean(app.expires_at)}`,
-  ];
-  return { data, lines };
+  if (result.claimed) delete data.claim_url;
+  return { data, lines: said(app, result) };
 }
 
 export async function status(opts, ctx) {
@@ -200,7 +223,8 @@ export async function status(opts, ctx) {
       const check = got.state === "live" ? await checkHttps(app.url, api) : null;
       // "live" is never said before HTTPS verifies.
       const shown = check && !check.https_verified ? "https_pending" : String(got.state);
-      result = { ...check, state: shown, expires_at: got.expires_at ?? null };
+      const claimed = got.claimed === true;
+      result = { ...check, state: shown, claimed, expires_at: got.expires_at ?? null };
     }
   } catch (e) {
     if (e.code === "not_found") {
@@ -209,10 +233,7 @@ export async function status(opts, ctx) {
     throw e;
   }
   const data = { ...ctx.pending, ...result };
-  const lines = [
-    `state: ${clean(data.state, 20)}`,
-    `url: ${clean(app.url)}`,
-    `expires: ${data.expires_at ? clean(data.expires_at) : "not set"}`,
-  ];
-  return { data, lines };
+  if (data.claimed) await keepClaimed(state, app);
+  if (app.claim_url && !data.claimed) data.claim_url = app.claim_url;
+  return { data, lines: said(app, { ...data, expires_at: data.expires_at ?? app.expires_at }) };
 }
