@@ -1,7 +1,7 @@
 {
   "name": "buildonv",
   "owner": {
-    "name": "V60AI FZ-LLC",
+    "name": "V60AI FZC LLC",
     "email": "info@buildonv.com"
   },
   "metadata": {
@@ -11,7 +11,7 @@
     {
       "name": "v-deploy",
       "source": "./plugins/v-deploy",
-      "description": "Put an app or website your AI built online with V: deploy, read logs, set secrets, roll back, add a domain.",
+      "description": "Build on V (buildonv.com): put an app or website your AI built online. Deploy, read logs, set secrets, roll back, add a domain.",
       "category": "deployment",
       "homepage": "https://buildonv.com"
     }

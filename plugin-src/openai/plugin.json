@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Put an app or website your AI built online with V: deploy, read logs, set variables, roll back, add a domain.",
   "author": {
-    "name": "V60AI FZ-LLC",
+    "name": "V60AI FZC LLC",
     "email": "info@buildonv.com",
     "url": "https://buildonv.com"
   },
@@ -24,7 +24,7 @@
         "displayName": "V",
         "shortDescription": "Hosting for apps your AI built",
         "longDescription": "V puts a Docker app or a static website online and gives you an HTTPS address. Deploy, follow the build, read logs, set variables, roll back and add your own domain from the chat. You approve the sign-in yourself, and you add secrets on the V website.",
-        "developerName": "V60AI FZ-LLC",
+        "developerName": "V60AI FZC LLC",
         "category": "Developer Tools",
         "capabilities": [
           "Read",
