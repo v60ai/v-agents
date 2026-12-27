@@ -41,7 +41,7 @@ const inAccount = () =>
   );
 
 /** Remembered, since the server stops answering the app token some days after the claim. */
-const keepClaimed = (state, app) => state.save({ ...app, claimed: true }).catch(() => {});
+const keepClaimed = (state, app) => state.markClaimed(app).catch(() => {});
 
 const SKIPPED_MAX = 50;
 

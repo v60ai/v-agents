@@ -99,6 +99,11 @@ export function store(dir = configDir()) {
         const rest = (await read()).filter((a) => !same(a, app));
         await write([...rest, app].slice(-KEEP));
       }),
+    /** Marks the app where it is: a claimed app must not become its folder's newest one. */
+    markClaimed: (app) =>
+      locked(async () =>
+        write((await read()).map((a) => (same(a, app) ? { ...a, claimed: true } : a))),
+      ),
     /** The newest app of folder `dir`, or the one with deployment `id`, on `api`. */
     async find({ api, dir: folder, id }) {
       const apps = (await read()).filter((a) => a.api === api);
