@@ -1,15 +1,15 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "v-deploy",
-  "version": "0.3.5",
-  "description": "Put an app or website your AI built online with V: deploy, read logs, set secrets, roll back, add a domain.",
+  "version": "0.3.6",
+  "description": "Build on V (buildonv.com): put an app or website your AI built online. Deploy, read logs, set secrets, roll back, add a domain.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "V",
         "shortDescription": "Hosting for apps your AI built",
         "longDescription": "V puts a Docker app or a static website online and gives you an HTTPS address. Deploy, follow the build, read logs, set secrets, roll back and add your own domain from the chat. You approve the sign-in yourself.",
-        "developerName": "V60AI FZ-LLC",
+        "developerName": "V60AI FZC LLC",
         "category": "Developer Tools",
         "capabilities": [
           "Read",
