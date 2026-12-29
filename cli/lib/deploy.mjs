@@ -19,6 +19,16 @@ const noApp = () =>
 
 const BUILDING = "Putting it online, about a minute.";
 
+/** A claim link with no email: its first open keeps the app until 24 hours after the deploy. Over
+ * 90 minutes left means that happened, so hours are what a person reads. */
+function keepByLink(left, link) {
+  const hours = Math.floor(left / 60);
+  if (left > 90) {
+    return `To keep it, open this link and create a free account or sign in. You have about ${hours} ${hours === 1 ? "hour" : "hours"}: ${link}`;
+  }
+  return `To keep it, open this link within ${left} minutes. The app then stays up until 24 hours after it went online, so you have time to create a free account or sign in: ${link}`;
+}
+
 /** The words for the person, the same as in skill.md: the address, and the claim link while unclaimed. */
 function said(app, { state, claimed, expires_at = app.expires_at, claim_code }) {
   const lines = [state === "live" ? `Your app is live: ${clean(app.url)}` : BUILDING];
@@ -26,7 +36,7 @@ function said(app, { state, claimed, expires_at = app.expires_at, claim_code }) 
   const left = Math.max(1, Math.floor((Date.parse(expires_at) - Date.now()) / 60000)) || 1;
   lines.push(
     app.claim_url
-      ? `To keep it, open this link and sign in within ${left} minutes: ${clean(app.claim_url)}`
+      ? keepByLink(left, clean(app.claim_url))
       : `To keep it, open the email from V and sign in within ${left} minutes (code ${clean(claim_code)}).`,
   );
   return lines;
