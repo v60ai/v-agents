@@ -28,7 +28,7 @@ Options:
   --include <path>  send a file left out by default or named by .gitignore (repeatable)
   --no-wait         return once the upload is accepted
   --wait            status: wait until live
-  --timeout <s>     how long to wait (default 600)
+  --timeout <s>     how long to wait (default 1500)
   --dry-run         show what would be sent; no network, nothing saved; a non-zero exit when the
                     folder or this machine's saved apps would make the real run refuse
   --json            one JSON document: the result on stdout or the error on stderr, no progress;
@@ -81,7 +81,7 @@ export function parse(argv) {
     throw usage(command ? `unknown command: ${command}` : "say deploy, redeploy or status");
   }
   if (extra.length > 0) throw usage("only one folder can be given");
-  const timeout = values.timeout === undefined ? 600 : Number(values.timeout);
+  const timeout = values.timeout === undefined ? 1500 : Number(values.timeout);
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 3600) {
     throw usage("--timeout is a whole number of seconds, 1 to 3600");
   }

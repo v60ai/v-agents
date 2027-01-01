@@ -26,7 +26,7 @@ function keepByLink(left, link) {
   if (left > 90) {
     return `To keep it, open this link and create a free account or sign in. You have about ${hours} ${hours === 1 ? "hour" : "hours"}: ${link}`;
   }
-  return `To keep it, open this link within ${left} minutes. The app then stays up until 24 hours after it went online, so you have time to create a free account or sign in: ${link}`;
+  return `To keep it, open this link within ${left} minutes, or it is deleted. Opening it keeps the app until 24 hours after it went online, so you have time to sign in or create a free account (no card): ${link}`;
 }
 
 /** The words for the person, the same as in skill.md: the address, and the claim link while unclaimed. */
