@@ -23,11 +23,18 @@ export class CliError extends Error {
     this.fix = fix;
     this.exit = EXIT[kind] ?? 1;
     this.retryAfter = extra.retryAfter;
+    // V's report of a failed deployment: the object, and its plain text for a terminal.
+    this.failure = extra.failure;
+    this.report = extra.report;
+    this.also = extra.also ?? [];
+    this.missing = extra.missing;
   }
 }
 
-// Control characters and the bidi overrides that make text read differently from what it is.
-const HIDDEN = /[\p{Cc}\p{Bidi_Control}]/u;
+// Control, bidirectional and invisible characters, which make text read differently from what it is:
+// the list of `volo_kernel::hidden` (backend/shared/kernel/src/text.rs).
+const HIDDEN =
+  /[\p{Cc}\u{AD}\u{34F}\u{61C}\u{180E}\u{3164}\u{200B}-\u{200F}\u{2028}-\u{202E}\u{2060}-\u{206F}\u{FEFF}\u{FFA0}\u{E0000}-\u{E007F}]/u;
 
 /** Text from a server or a disk is shown to a person, so hidden characters go. */
 export function clean(text, max = 500) {
@@ -47,6 +54,22 @@ function kindOf(status) {
   return status >= 500 ? "unavailable" : "other";
 }
 
+/** A refused file's other problems: `{code, message, fix}` each, the first 20. */
+function others(list, text) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .slice(0, 20)
+    .map((o) => ({ code: text(o?.code), message: text(o?.message), fix: text(o?.fix) }))
+    .filter((o) => o.message);
+}
+
+/** What the project lacks, as calls to make (`{needs, method, path, ...}`): for `--json` only. */
+function lacking(list) {
+  if (!Array.isArray(list) || list.length === 0) return undefined;
+  const text = JSON.stringify(list.slice(0, 10));
+  return text.length <= 4000 ? JSON.parse(clean(text, 4000)) : undefined;
+}
+
 /** The server's `{error: {code, message, fix}}`, with its `Retry-After`. */
 export function fromReply(reply) {
   const err = reply.body?.error ?? {};
@@ -61,7 +84,7 @@ export function fromReply(reply) {
     text(err.code) ?? kindOf(reply.status),
     text(err.message) ?? `the server answered HTTP ${reply.status}`,
     fix,
-    { retryAfter },
+    { retryAfter, also: others(err.also, text), missing: lacking(err.missing) },
   );
 }
 

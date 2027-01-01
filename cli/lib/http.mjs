@@ -28,6 +28,12 @@ export function form(fields, archive, size) {
   };
 }
 
+/** A JSON body for `send`. */
+export function json(doc) {
+  const head = JSON.stringify(doc);
+  return { type: "application/json", length: Buffer.byteLength(head), head };
+}
+
 function networkError(sent, why) {
   const err = new CliError(
     "network",
@@ -124,8 +130,8 @@ export function send(url, { method = "GET", headers = {}, body, timeout = 30_000
     req.on("error", (e) => {
       if (!answered) fail(e.code ?? e.message);
     });
-    if (!body) {
-      req.end();
+    if (!body?.archive) {
+      req.end(body?.head);
       return;
     }
     req.write(body.head);

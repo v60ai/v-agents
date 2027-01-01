@@ -28,16 +28,23 @@ export async function checkHttps(url, api) {
 }
 
 export function deploymentFailed(status) {
+  // V's whole report: the cause, the lines that show it, the fix and the next call.
+  const { text, ...failure } = status.failure ?? {};
+  const report =
+    typeof text === "string" ? { failure, report: clean(text, 20_000).trimEnd() } : undefined;
   const detail = [status.error_code, status.message].filter(Boolean).join(": ");
   return new CliError(
     "deploy_failed",
     status.error_code ? clean(status.error_code, 80) : "deploy_failed",
     `the deployment is ${clean(status.state, 20)}${detail ? ` (${clean(detail, 1500)})` : ""}`,
-    status.cause === "platform"
-      ? "this looks like V's fault: try again in a few minutes"
-      : status.fix
-        ? clean(status.fix, 500)
-        : "read the message and fix the app",
+    report
+      ? "the report says what to change"
+      : status.cause === "platform"
+        ? "this looks like V's fault: try again in a few minutes"
+        : status.fix
+          ? clean(status.fix, 500)
+          : "read the message and fix the app",
+    report,
   );
 }
 

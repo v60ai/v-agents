@@ -1,12 +1,36 @@
 // `--dry-run`: packs the folder to show what would be sent, then removes the archive. It makes no
 // network call and writes no saved state.
 import { basename } from "node:path";
-import { CliError, EXIT } from "./errors.mjs";
+import { CliError, EXIT, clean } from "./errors.mjs";
 import { cleanup, pack, refuseListed } from "./pack.mjs";
+import { notSignedIn } from "./project.mjs";
+import { login } from "./token.mjs";
 import { sourceRoot } from "./walk.mjs";
 
+/** The project a real run would go to, as far as this machine knows, or undefined. */
+function target(opts, saved) {
+  if (opts.project) return `<id of ${clean(opts.project, 100)}>`;
+  return saved?.account && !opts.new ? saved.project_id : undefined;
+}
+
 /** The refusal the real run would give from what is on this machine, or null. */
-async function refusal(opts, packed, { api, state }) {
+async function refusal(opts, packed, { api, state }, project) {
+  if (project) {
+    if (!opts.project && opts.email !== undefined) {
+      return new CliError(
+        "usage",
+        "usage",
+        "this folder deploys to a project; --email does not apply",
+      );
+    }
+    try {
+      if (!login(api)) return notSignedIn();
+      refuseListed(packed);
+    } catch (e) {
+      return e;
+    }
+    return null;
+  }
   if (opts.command === "redeploy" && !(await state.find({ api, dir: packed.root, id: opts.id }))) {
     return new CliError("not_found", "no_saved_app", "no saved app for this folder");
   }
@@ -27,6 +51,11 @@ async function refusal(opts, packed, { api, state }) {
 export async function dryRun(opts, { api, state }) {
   if (opts.command === "status") {
     const app = await state.find({ api, dir: await sourceRoot(opts.dir), id: opts.id });
+    const project = target(opts, app);
+    if (project) {
+      const would = `GET ${api}/v1/projects/${project}/deployments`;
+      return { data: { dry_run: true, would }, lines: [`would call: ${would}`] };
+    }
     const id = opts.id ?? app?.deployment_id;
     const would = id ? `GET ${api}/v1/deployments/${id}` : "nothing: no saved app for this folder";
     return { data: { dry_run: true, would }, lines: [`would call: ${would}`] };
@@ -36,14 +65,18 @@ export async function dryRun(opts, { api, state }) {
   cleanup();
   // A deploy of a folder that already has an app updates it; past its saved time the server is
   // asked whether the app is still there, which a dry run does not do.
-  const earlier = opts.new ? undefined : await state.find({ api, dir: packed.root });
+  const id = opts.command === "redeploy" ? opts.id : undefined;
+  const saved = await state.find({ api, dir: packed.root, id });
+  const project = target(opts, saved);
+  const earlier = opts.new || project ? undefined : saved;
   const create = [
     ...(opts.email ? [] : [`GET ${api}/v1/deploy/challenge`]),
     `POST ${api}/v1/deploy`,
   ];
   const update = `POST ${api}/v1/deployments/<saved id> (the saved app of this folder)`;
   let would = [update];
-  if (opts.command === "deploy" && !earlier) would = create;
+  if (project) would = [`POST ${api}/v1/projects/${project}/deployments`];
+  else if (opts.command === "deploy" && !earlier) would = create;
   else if (opts.command === "deploy" && !(Date.parse(earlier.expires_at) > Date.now())) {
     would = [
       `GET ${api}/v1/deployments/${earlier.deployment_id}`,
@@ -62,7 +95,7 @@ export async function dryRun(opts, { api, state }) {
     skipped: packed.skipped,
     gitignored: packed.listed,
   };
-  const refused = await refusal(opts, packed, { api, state });
+  const refused = await refusal(opts, packed, { api, state }, project);
   if (refused) data.would_refuse = { code: refused.code, message: refused.message };
   const lines = [
     "dry run: nothing was sent",

@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { CliError, clean } from "./errors.mjs";
 import { RUN } from "./agent.mjs";
 import { cleanup, pack, refuseListed } from "./pack.mjs";
+import { login } from "./token.mjs";
 import { sourceRoot } from "./walk.mjs";
 import { checkHttps, deploymentFailed, waitLive } from "./wait.mjs";
 
@@ -17,7 +18,8 @@ const noApp = () =>
     "run it in the folder you deployed, pass --id, or deploy first",
   );
 
-const BUILDING = "Putting it online, about a minute.";
+export const BUILDING =
+  "Putting it online. This usually takes a few minutes, longer when V is busy.";
 
 /** A claim link with no email: its first open keeps the app until 24 hours after the deploy. Over
  * 90 minutes left means that happened, so hours are what a person reads. */
@@ -47,7 +49,7 @@ const inAccount = () =>
     "conflict",
     "app_claimed",
     "This app is in your account now, so sign in to deploy it.",
-    "sign in as https://buildonv.com/skills/sign-in.md says, or use --new for a separate app",
+    `run \`${RUN} login\`, then \`${RUN} deploy --project <id or name>\`; or use --new for a separate app`,
   );
 
 /** Remembered, since the server stops answering the app token some days after the claim. */
@@ -69,7 +71,7 @@ function leftOut(skipped, { json, note, pending }) {
   note(`left out: ${shown.join(", ")}${more} (--dry-run lists all, --include sends one)`);
 }
 
-async function packNoting(root, include, limits, ctx) {
+export async function packNoting(root, include, limits, ctx) {
   const skipped = [];
   try {
     const packed = await pack(root, include, limits, skipped);
@@ -81,6 +83,26 @@ async function packNoting(root, include, limits, ctx) {
     return packed;
   } finally {
     leftOut(skipped, ctx);
+  }
+}
+
+/** The server's notes about a deploy it accepted: shown, and kept in the `--json` document. */
+export function serverWarnings(made, ctx) {
+  const list = made.warnings;
+  if (!Array.isArray(list) || !list.every((w) => typeof w === "string")) return;
+  if (list.length === 0) return;
+  ctx.pending.warnings = list.slice(0, 50).map((w) => clean(w));
+  for (const w of ctx.pending.warnings) ctx.note(`warning: ${w}`);
+}
+
+const NO_ACCOUNT = `You are signed in, but this app is made without an account; \`${RUN} deploy --project <id or name>\` deploys to your account.`;
+
+/** A login this API would take. A broken one changes nothing about a no-account deploy. */
+function signedIn(api) {
+  try {
+    return login(api) !== null;
+  } catch {
+    return false;
   }
 }
 
@@ -130,6 +152,10 @@ export async function deploy(opts, ctx) {
   const limits = await client.limits();
   const packed = await packNoting(root, opts.include, limits, ctx);
   refuseListed(packed);
+  if (signedIn(api)) {
+    ctx.pending.account_note = NO_ACCOUNT;
+    note(NO_ACCOUNT);
+  }
   note(BUILDING);
   const made = await client.deploy({
     archive: packed.archive,
@@ -156,6 +182,7 @@ export async function deploy(opts, ctx) {
     expires_at: made.expires_at,
     ...claim,
   });
+  serverWarnings(made, ctx);
   try {
     await state.save(app);
   } catch (e) {
@@ -207,6 +234,7 @@ export async function redeploy(opts, ctx) {
     deployment_id: app.deployment_id,
     expires_at: app.expires_at,
   });
+  serverWarnings(made, ctx);
   await state.save(app).catch((e) => {
     ctx.pending.warning = `${e.message}: status will show the earlier version`;
     note(ctx.pending.warning);

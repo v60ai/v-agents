@@ -183,5 +183,5 @@ export function client(api, { env = process.env, note = () => {} } = {}) {
   const status = (id, token) =>
     get(`/v1/deployments/${encodeURIComponent(id)}`, { authorization: `Bearer ${token}` });
 
-  return { limits, deploy, redeploy, status };
+  return { get, limits, deploy, redeploy, status };
 }

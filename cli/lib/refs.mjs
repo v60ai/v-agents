@@ -108,7 +108,7 @@ function fix(by, path, why) {
   }
   const line =
     by === "Dockerfile" ? "take it out of the COPY or ADD line" : "remove the env_file line";
-  return `load its values with the \`v\` CLI (\`v env import ${path}\`; a no-account deploy cannot set variables) and ${line}; only if it holds no secret, ${include}`;
+  return `set its values as Variables on the project's page (or PUT /v1/projects/ID/env/NAME; a no-account deploy cannot set variables) and ${line}; only if it holds no secret, ${include}`;
 }
 
 /** Throws when the build names a path in `skipped`. What .voloignore lists is not checked. */

@@ -1,5 +1,5 @@
 // The apps this machine deployed, in one owner-only file (mode 0600, replaced by rename). It holds
-// each app's token, which is a credential. Kept apart from the `v` CLI's deploys.json, whose lock
+// each app's token, which is a credential, and which folders deploy to a project of the account. Kept apart from the `v` CLI's deploys.json, whose lock
 // Node cannot take.
 import { randomBytes } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
@@ -24,7 +24,9 @@ const failed = (what, why) =>
     "set VOLO_CONFIG_DIR to a folder this user can write, or remove a damaged buildonv.json there",
   );
 
-const same = (a, b) => a.api === b.api && a.project_id === b.project_id;
+// Several folders may deploy to one project of the account, so those are kept apart by folder.
+const same = (a, b) =>
+  a.api === b.api && a.project_id === b.project_id && (!a.account || a.dir === b.dir);
 
 export function store(dir = configDir()) {
   const path = join(dir, "buildonv.json");
